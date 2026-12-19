@@ -1283,8 +1283,6 @@ Contextual video reels:
 
   function getWeatherPreparation(responseLang) {
     if (weatherState !== 'ready') {
-      if (responseLang === 'hi-Latin') return '10-din ka forecast offline hai; asli baarish aur mitti ki nami dekhkar faisla karein.';
-      if (responseLang === 'mr-Latin') return '10 divsacha andaj offline aahe; pratyaksha paus ani matitli ol pahun nirnay ghya.';
       if (responseLang === 'hi') return '10-दिन का मौसम उपलब्ध नहीं; असली बारिश और मिट्टी की नमी देखकर फैसला करें।';
       if (responseLang === 'mr') return '१० दिवसांचा अंदाज उपलब्ध नाही; प्रत्यक्ष पाऊस आणि मातीतील ओल पाहून निर्णय घ्या.';
       return 'The 10-day forecast is offline; decide from observed rain and soil moisture.';
@@ -1292,21 +1290,15 @@ Contextual video reels:
     const rainDay = weatherForecast.find((day) => day.alert === 'RAIN');
     const heatDay = weatherForecast.find((day) => day.alert === 'HEAT');
     if (rainDay) {
-      if (responseLang === 'hi-Latin') return `10-din mein ${rainDay.date.slice(5)} ko baarish ka risk hai; upyogi baarish ho tabhi sinchai taal dein.`;
-      if (responseLang === 'mr-Latin') return `10 divsat ${rainDay.date.slice(5)} la pausacha andaj aahe; upyogi paus padlyas sinchan pudhe dhakla.`;
       if (responseLang === 'hi') return `10-दिन के अंदाज़ में ${rainDay.date.slice(5)} को बारिश का जोखिम है; पर्याप्त बारिश हो तभी सिंचाई टालें।`;
       if (responseLang === 'mr') return `१० दिवसांच्या अंदाजात ${rainDay.date.slice(5)} रोजी पावसाची शक्यता आहे; पुरेसा पाऊस झाल्यासच सिंचन पुढे ढकला.`;
       return `10-day outlook: rain risk near ${rainDay.date.slice(5)}; delay irrigation only if useful rain actually arrives.`;
     }
     if (heatDay) {
-      if (responseLang === 'hi-Latin') return `10-din mein ${heatDay.date.slice(5)} ke aas-paas tez garmi hai; subah ya shaam ki sinchai ko prathmikta dein.`;
-      if (responseLang === 'mr-Latin') return `10 divsat ${heatDay.date.slice(5)} chya sumaras jast ushnata aahe; sakal-sandhyakal sinchanala pradhanya dya.`;
       if (responseLang === 'hi') return `10-दिन में ${heatDay.date.slice(5)} के आसपास तेज गर्मी है; सुबह या शाम की सिंचाई को प्राथमिकता दें।`;
       if (responseLang === 'mr') return `१० दिवसांत ${heatDay.date.slice(5)} च्या सुमारास उष्णता वाढेल; सकाळ-संध्याकाळच्या सिंचनाला प्राधान्य द्या.`;
       return `10-day outlook: high heat near ${heatDay.date.slice(5)}; prioritize early-morning or evening irrigation.`;
     }
-    if (responseLang === 'hi-Latin') return '10-din mein tez garmi ya zyada baarish ka sanket nahi; mitti dekhkar hi paani dein.';
-    if (responseLang === 'mr-Latin') return '10 divsat mothi ushnata kiwa pausacha ishara nahi; mati pahunach paani dya.';
     if (responseLang === 'hi') return '10-दिन में तेज गर्मी या अधिक बारिश का संकेत नहीं; मिट्टी देखकर ही पानी दें।';
     if (responseLang === 'mr') return '१० दिवसांत मोठी उष्णता किंवा पावसाचा इशारा नाही; माती पाहूनच पाणी द्या.';
     return 'No major heat or heavy-rain alert in the 10-day outlook; irrigate by checking soil, not by calendar.';
@@ -1315,47 +1307,13 @@ Contextual video reels:
   function offlineFallback(text, hasImg, responseLang = lang, weatherPreparation = '') {
     const hasCrop = /\b(soy(?:bean)?|soyabean|soyabin|cotton|kapus|kapas|wheat|rice|tur|chana|maize|onion|tomato)\b|(?:सोयाबीन|कापूस|कपास|गहू|तांदूळ|धान|तूर|चना|मका|कांदा|टोमॅटो|पीक)/i.test(text);
     const hasArea = /\b\d+(?:\.\d+)?\s*(?:acres?|acre|ac|gunthas?|guntha|gunta|hectares?|ha)\b|(?:एकड़|एकर|गुंठा|गुंठे)\s*\d*/i.test(text);
-    const hasSoilCondition = /\b(dry|damp|moist|wet|sukhi|sukli|geeli|oli|koradi)\b|(?:सूखी|सूखा|गीली|गीला|नम|कोरडी|कोरडी|ओलसर|ओली)/i.test(text);
+    const hasSoilCondition = /\b(dry|damp|moist|wet|sukhi|sukli|geeli|oli|koradi)\b|(?:सूखी|सूखा|गीली|गीला|नम|कोरडी|ओलसर|ओली)/i.test(text);
     const urgent = /\b(heatwave|heat wave|wilting|wilt|drooping|urgent)\b|(?:लू|मुरझा|कोमेज|वाळत)/i.test(text);
     const healthyEvidence = /\b(no water needed|no need to water|soil (?:is )?(?:wet|moist|damp))\b|(?:मिट्टी गीली|मिट्टी में नमी है|जमीन ओलसर|माती ओली)/i.test(text);
     const healthy = healthyEvidence && !/^\s*(?:is|should|can|kya|kay|क्या|काय)\b|[?؟]/i.test(text);
     const status = urgent ? 'RED' : healthy ? 'GREEN' : 'YELLOW';
     const tag = `[STATUS:${status}]`;
     const weatherNote = weatherPreparation ? ` ${weatherPreparation}` : '';
-    if (responseLang === 'hi-Latin') {
-      const diagnosis = status === 'RED'
-        ? 'Fasal mein garmi ya murjhane ka stress ho sakta hai; jad ki nami check karein.'
-        : status === 'GREEN'
-        ? 'Mitti geeli lag rahi hai; abhi sinchai rok sakte hain.'
-        : 'Offline mein pakka diagnosis mumkin nahi; jad ke paas mitti ki nami dekhein.';
-      const question = hasImg
-        ? 'Patti ya mitti ki ek saaf, paas se photo bhej sakte hain?'
-        : !hasCrop
-        ? 'Kaunsi fasal uga rahe hain?'
-        : !hasArea
-        ? 'Aapka khet kitne acre ya guntha ka hai?'
-        : !hasSoilCondition
-        ? 'Jad ke paas mitti sukhi hai ya abhi nam hai?'
-        : 'Paani bachane ka ek aur sasta tareeka bataun?';
-      return `${tag}\n• Haalat: ${diagnosis}\n• Abhi karein: Agar upar ki 5–7 cm mitti sukhi ho to subah 6–8 baje paani dein; 10 mm lagbhag 40,000 litre/acre ya 1,000 litre/guntha hai. Fasal aur mitti ke hisaab se kam-zyada karein.${weatherNote}\n• Sasta desi tip: Sukhe patton ki mulch bichha dein.\n${question}`;
-    }
-    if (responseLang === 'mr-Latin') {
-      const diagnosis = status === 'RED'
-        ? 'Pikala unacha kiwa komejnyacha traas asu shakto; mulanjavalil ol tapasaa.'
-        : status === 'GREEN'
-        ? 'Matit ol diste; sadhya paani thambavu shakta.'
-        : 'Offline madhye pakke diagnosis hot nahi; mulanjavalil matichi ol tapasaa.';
-      const question = hasImg
-        ? 'Panacha kiwa maticha ek spashta javalun photo pathaval ka?'
-        : !hasCrop
-        ? 'Tumhi konthe pik ghet aahat?'
-        : !hasArea
-        ? 'Tumcha shet kiti acre kiwa guntha aahe?'
-        : !hasSoilCondition
-        ? 'Mulanjavalchi mati sukhi aahe ki olsar?'
-        : 'Paani vachvnyacha aankhi ek kami-kharchacha upay sangu ka?';
-      return `${tag}\n• Sthiti: ${diagnosis}\n• Aatta kara: Varchi 5–7 cm mati sukhi asel tar sakali 6–8 vajta paani dya; 10 mm mhanje sadharan 40,000 litre/acre kiwa 1,000 litre/guntha. Pik ani matinusar praman badla.${weatherNote}\n• Kami-kharchacha desi upay: Sukya paananche aachchhadan kara.\n${question}`;
-    }
     if (responseLang === 'hi') {
       const diagnosis = status === 'RED'
         ? 'गर्मी या मुरझाने का तनाव हो सकता है; जड़ों के पास नमी अभी जांचें।'
@@ -1413,193 +1371,59 @@ Contextual video reels:
     return `${tag}\n• Status: ${diagnosis}\n• Immediate action: If the top 5–7 cm is dry, water around 6–8 AM; a 10 mm application is about 40,000 L/acre or 1,000 L/guntha. Adjust to crop and soil; avoid standing water.${weatherNote}\n• Low-cost desi tip: Mulch with dry leaves to slow moisture loss.\n${question}`;
   }
 
- const GEMINI_MODEL = 'gemini-2.5-flash';
-const GROQ_MODEL = 'llama-3.3-70b-versatile';
-const GEMINI_TIMEOUT_MS = 18000;
-const GROQ_TIMEOUT_MS = 15000;
+  async function callServerChat(promptText, imageBase64, imageMime, requestLang, history, weatherContext) {
+    const systemPrompt = `${SYSTEM_PROMPT}\nFallback language hint from UI: ${requestLang}. Use it only if the latest user message has no clear language signal.\nLive 10-day Nagpur/Butibori weather context:\n${weatherContext}`;
+    const parts = [{ text: promptText || 'Analyze this farm/soil/plant photo and guide me.' }];
+    if (imageBase64) parts.push({ inline_data: { mime_type: imageMime, data: imageBase64 } });
+    const contents = history.map((message) => ({
+      role: message.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: message.content }]
+    }));
+    contents.push({ role: 'user', parts });
 
-function sanitizeReason(reason, secrets = []) {
-  let text = String(reason || 'Request failed')
-    .replace(/([?&]key=)[^&\s]+/gi, '$1[REDACTED]')
-    .replace(/Bearer\s+\S+/gi, 'Bearer [REDACTED]');
-  for (const secret of secrets) {
-    if (secret) text = text.split(secret).join('[REDACTED]');
-  }
-  return text.replace(/\s+/g, ' ').trim().slice(0, 180) || 'Request failed';
-}
-
-async function fetchWithTimeout(url, options, timeoutMs) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, { ...options, signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-function toTextOnlyGroqMessages(groqMessages, systemPrompt, contents) {
-  if (Array.isArray(groqMessages) && groqMessages.length) {
-    return groqMessages
-      .filter((m) => m && ['system', 'user', 'assistant'].includes(m.role))
-      .map((m) => ({
-        role: m.role,
-        content: typeof m.content === 'string'
-          ? m.content
-          : Array.isArray(m.content)
-          ? m.content.map((p) => (typeof p?.text === 'string' ? p.text : '')).join('\n').trim()
-          : String(m.content || '')
-      }))
-      .filter((m) => m.content.trim().length > 0);
-  }
-
-  const fallback = [];
-  if (typeof systemPrompt === 'string' && systemPrompt.trim()) {
-    fallback.push({ role: 'system', content: systemPrompt.trim() });
-  }
-  if (Array.isArray(contents)) {
-    for (const item of contents) {
-      const text = (item?.parts || [])
-        .map((p) => (typeof p?.text === 'string' ? p.text : ''))
-        .join('\n')
-        .trim();
-      if (text) {
-        fallback.push({
-          role: item.role === 'model' ? 'assistant' : 'user',
-          content: text
-        });
-      }
-    }
-  }
-  return fallback;
-}
-
-export default async function handler(req, res) {
-  const geminiKey = (process.env.GEMINI_API_KEY || '').trim();
-  const groqKey = (process.env.GROQ_API_KEY || '').trim();
-  const secrets = [geminiKey, groqKey];
-
-  if (req.method === 'GET') {
-    return res.status(200).json({
-      ok: true,
-      hasGemini: Boolean(geminiKey),
-      hasGroq: Boolean(groqKey)
-    });
-  }
-
-  if (req.method !== 'POST') {
-    res.setHeader('Allow', 'GET, POST');
-    return res.status(405).json({ error: 'Method not allowed' });
-  }
-
-  let body = req.body;
-  if (typeof body === 'string') {
+    const imageNote = imageBase64
+      ? ' A photo was uploaded, but this backup model cannot view images. Be clear that you did not inspect it and give only general text advice.'
+      : '';
+    const groqMessages = [
+      { role: 'system', content: systemPrompt },
+      ...history.map((message) => ({ role: message.role, content: message.content })),
+      { role: 'user', content: `${promptText || 'Give smart irrigation advice.'}${imageNote}` }
+    ];
     try {
-      body = JSON.parse(body);
-    } catch {
-      return res.status(400).json({ error: 'Invalid JSON body' });
-    }
-  }
-
-  const { contents, systemPrompt, groqMessages } = body || {};
-
-  let geminiStatus = null;
-  let geminiReason = null;
-  let groqStatus = null;
-  let groqReason = null;
-
-  // 1. Primary: Gemini 2.5 Flash
-  if (!geminiKey) {
-    geminiReason = 'Not configured';
-  } else if (!Array.isArray(contents) || !contents.length) {
-    geminiReason = 'Missing contents';
-  } else {
-    try {
-      const payload = { contents };
-      if (typeof systemPrompt === 'string' && systemPrompt.trim()) {
-        payload.systemInstruction = { parts: [{ text: systemPrompt }] };
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents, systemPrompt, groqMessages, hasImage: !!imageBase64 })
+      });
+      let data;
+      try {
+        data = await response.json();
+      } catch {
+        data = null;
       }
-      const response = await fetchWithTimeout(
-        `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(geminiKey)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        },
-        GEMINI_TIMEOUT_MS
-      );
-      geminiStatus = response.status;
-      const data = await response.json().catch(() => null);
-      if (response.ok) {
-        const text = data?.candidates?.[0]?.content?.parts
-          ?.map((part) => (typeof part?.text === 'string' ? part.text : ''))
-          .join('\n')
-          .trim();
-        if (text) {
-          return res.status(200).json({ text, engine: 'GEMINI' });
-        }
-        geminiReason = 'Empty response';
-      } else {
-        const upstreamMsg = data?.error?.message || `HTTP ${response.status}`;
-        geminiReason = sanitizeReason(upstreamMsg, secrets);
+      if (!response.ok) {
+        const debug = data?.debug || {};
+        const details = [
+          ['Gemini', data?.geminiReason || debug.geminiError],
+          ['Groq', data?.groqReason || debug.groqError]
+        ].filter(([, error]) => typeof error === 'string' && error.trim())
+          .map(([provider, error]) => `${provider}: ${error.trim()}`);
+        throw new Error(details.join('; ') || data?.error || `HTTP ${response.status}`);
       }
+      if (
+        typeof data?.text !== 'string'
+        || !data.text.trim()
+        || !['GEMINI', 'GROQ'].includes(data.engine)
+      ) {
+        throw new Error('Server AI returned an invalid response');
+      }
+      return { text: data.text.trim(), engine: data.engine.toLowerCase() };
     } catch (error) {
-      geminiReason = error?.name === 'AbortError'
-        ? 'Request timed out'
-        : sanitizeReason(error?.message || 'Request failed', secrets);
+      if (error instanceof Error && error.message !== 'Failed to fetch') throw error;
+      throw new Error('Network request failed');
     }
   }
 
-  // 2. Fallback: Groq llama-3.3-70b-versatile (text-only messages)
-  const textOnlyMessages = toTextOnlyGroqMessages(groqMessages, systemPrompt, contents);
-  if (!groqKey) {
-    groqReason = 'Not configured';
-  } else if (!textOnlyMessages.length) {
-    groqReason = 'Missing messages';
-  } else {
-    try {
-      const response = await fetchWithTimeout(
-        'https://api.groq.com/openai/v1/chat/completions',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${groqKey}`
-          },
-          body: JSON.stringify({
-            model: GROQ_MODEL,
-            messages: textOnlyMessages
-          })
-        },
-        GROQ_TIMEOUT_MS
-      );
-      groqStatus = response.status;
-      const data = await response.json().catch(() => null);
-      if (response.ok) {
-        const text = data?.choices?.[0]?.message?.content?.trim();
-        if (text) {
-          return res.status(200).json({ text, engine: 'GROQ' });
-        }
-        groqReason = 'Empty response';
-      } else {
-        const upstreamMsg = data?.error?.message || `HTTP ${response.status}`;
-        groqReason = sanitizeReason(upstreamMsg, secrets);
-      }
-    } catch (error) {
-      groqReason = error?.name === 'AbortError'
-        ? 'Request timed out'
-        : sanitizeReason(error?.message || 'Request failed', secrets);
-    }
-  }
-
-  return res.status(502).json({
-    error: 'Upstream AI providers unavailable',
-    geminiStatus,
-    groqStatus,
-    geminiReason,
-    groqReason
-  });
-}
   async function sendMessage(options = {}) {
     if (isSending || isPhotoLoading) return;
     const input = $('userInput');
@@ -1623,8 +1447,8 @@ export default async function handler(req, res) {
     let storageUnavailable = false;
     try {
       keys = {
-        gemini: localStorage.getItem('krishi_gemini_key') || '',
-        groq: localStorage.getItem('krishi_groq_key') || ''
+        gemini: (localStorage.getItem('krishi_gemini_key') || '').trim(),
+        groq: (localStorage.getItem('krishi_groq_key') || '').trim()
       };
     } catch (error) {
       storageUnavailable = true;
@@ -1654,7 +1478,7 @@ export default async function handler(req, res) {
           reply = await callGemini(text, imageBase64, imageMime, keys.gemini, requestLang, history, weatherContext);
           if (reply) engine = 'gemini';
         } catch (error) {
-          if (!reply) console.warn('Gemini unavailable; trying Groq fallback:', error);
+          console.warn('Gemini unavailable; trying Groq fallback:', error);
         }
       }
       if (!reply && keys.groq) {
@@ -1667,9 +1491,13 @@ export default async function handler(req, res) {
       }
       if (!reply) {
         reply = offlineFallback(text, !!imageBase64, responseLang, getWeatherPreparation(responseLang));
-        if (!serverError && !keys.gemini && !keys.groq && !storageUnavailable && location.protocol !== 'https:') $('liveStatus').textContent = STATUS_TEXT[lang].offlineKeys;
+        if (!serverError && !keys.gemini && !keys.groq && !storageUnavailable && location.protocol !== 'https:') {
+          $('liveStatus').textContent = STATUS_TEXT[lang].offlineKeys;
+        }
       }
-      if (serverError) $('liveStatus').textContent = `Server AI unavailable (${serverError}).`;
+      if (serverError && engine === 'offline') {
+        $('liveStatus').textContent = `Server AI unavailable (${serverError}).`;
+      }
       const parsedVideo = parseVideoTag(reply);
       const parsedReply = parseStatusTag(parsedVideo.text);
       const videoTag = parsedVideo.tag || detectVideoTopic(text);
@@ -1700,13 +1528,14 @@ export default async function handler(req, res) {
     $('keyModal').style.display = 'flex';
     $('geminiKeyInput').focus();
   }
+
   function closeKeys() {
     $('keyModal').style.display = 'none';
     previousFocus?.focus();
   }
+
   function saveKeys() {
-    const gkInput = $('groqKeyInput').value.trim();
-    let gk = gkInput;
+    let gk = $('groqKeyInput').value.trim();
     if (gk.startsWith('Gsk_')) gk = 'g' + gk.slice(1);
     try {
       localStorage.setItem('krishi_gemini_key', $('geminiKeyInput').value.trim());
