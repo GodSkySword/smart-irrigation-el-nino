@@ -1520,7 +1520,7 @@ Contextual video reels:
       }
       if (!reply) {
         reply = offlineFallback(text, !!imageBase64, responseLang, getWeatherPreparation(responseLang));
-        if (!keys.gemini && !keys.groq && !storageUnavailable) $('liveStatus').textContent = STATUS_TEXT[lang].offlineKeys;
+        if (!keys.gemini && !keys.groq && !storageUnavailable && location.protocol !== 'https:') $('liveStatus').textContent = STATUS_TEXT[lang].offlineKeys;
       }
       const parsedVideo = parseVideoTag(reply);
       const parsedReply = parseStatusTag(parsedVideo.text);

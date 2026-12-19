@@ -17,7 +17,7 @@ function setCors(req, res) {
   if (!allowedOrigins.has(origin)) return false;
 
   res.setHeader('Access-Control-Allow-Origin', origin);
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
   return true;
 }
@@ -63,10 +63,11 @@ async function postJson(url, body, headers = {}) {
 }
 
 async function geminiReply(contents, systemPrompt) {
-  if (!process.env.GEMINI_API_KEY) return null;
+  const key = process.env.GEMINI_API_KEY?.trim();
+  if (!key) return null;
   try {
     const response = await postJson(
-      `${GEMINI_URL}?key=${encodeURIComponent(process.env.GEMINI_API_KEY)}`,
+      `${GEMINI_URL}?key=${encodeURIComponent(key)}`,
       { systemInstruction: { parts: [{ text: systemPrompt }] }, contents }
     );
     if (!response.ok) return null;
@@ -82,12 +83,13 @@ async function geminiReply(contents, systemPrompt) {
 }
 
 async function groqReply(messages) {
-  if (!process.env.GROQ_API_KEY) return null;
+  const key = process.env.GROQ_API_KEY?.trim();
+  if (!key) return null;
   try {
     const response = await postJson(
       GROQ_URL,
       { model: 'llama-3.3-70b-versatile', messages: sanitizeGroqMessages(messages) },
-      { Authorization: `Bearer ${process.env.GROQ_API_KEY}` }
+      { Authorization: `Bearer ${key}` }
     );
     if (!response.ok) return null;
     const data = await response.json();
@@ -102,9 +104,16 @@ module.exports = async function handler(req, res) {
   if (!setCors(req, res)) {
     return res.status(403).json({ error: 'CORS_ORIGIN_DENIED' });
   }
+  if (req.method === 'GET') {
+    return res.status(200).json({
+      ok: true,
+      hasGemini: Boolean(process.env.GEMINI_API_KEY),
+      hasGroq: Boolean(process.env.GROQ_API_KEY)
+    });
+  }
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'POST') {
-    res.setHeader('Allow', 'POST, OPTIONS');
+    res.setHeader('Allow', 'GET, POST, OPTIONS');
     return res.status(405).json({ error: 'METHOD_NOT_ALLOWED' });
   }
 
@@ -131,5 +140,5 @@ module.exports = async function handler(req, res) {
   const groq = await groqReply(body.groqMessages);
   if (groq) return res.status(200).json(groq);
 
-  return res.status(503).json({ error: 'NO_SERVER_KEY' });
+  return res.status(502).json({ error: 'AI_UNAVAILABLE' });
 };
