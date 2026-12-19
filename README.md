@@ -30,22 +30,21 @@ Farmers with a 4th–5th grade reading level can also struggle to use English-he
 ## Tech Stack & Architecture
 
 - **App:** Single-file, dependency-free web app in [`index.html`](index.html), deployed on Vercel.
-- **AI:** Gemini 2.5 Flash (vision and chat), Groq Llama 3.3 70B (fallback), and smart offline fallback.
+- **AI:** Vercel Serverless Function (`api/chat.js`) routes requests to Gemini 2.5 Flash (vision and chat), Groq Llama 3.3 70B (fallback), and smart offline fallback.
 - **Weather:** Open-Meteo Weather API.
 - **Voice:** Web Speech API (`SpeechRecognition` and `speechSynthesis`).
 
 ## Security & How to Run Locally / Demo Setup
 
-There are no hardcoded API keys in the repository. API keys are stored locally in the browser's `localStorage` and entered through the masked (`type="password"`) ⚙️ Settings modal. Keep your keys private, especially on shared devices.
+There are no hardcoded API keys in the repository. For zero-setup use on Vercel, configure `GEMINI_API_KEY` and/or `GROQ_API_KEY` in the project's Environment Variables; `/api/chat` reads them server-side and never returns them to the browser. The masked (`type="password"`) ⚙️ Settings modal remains an optional local override. Those keys are stored in browser `localStorage` and can provide a fallback when running from `file://` or when the server endpoint is unavailable. Keep local keys private, especially on shared devices.
 
 ### Quick start
 
 1. Open the [live demo](https://smart-irrigation-el-nino.vercel.app), or open `index.html` in a browser.
-2. Tap ⚙️ Settings and add your Gemini and/or Groq API key.
+2. With the Vercel environment variables configured, live AI works without user setup. For local `file://` use or as a fallback, tap ⚙️ Settings to add your Gemini and/or Groq key.
 3. Tap 🎤 to ask a question or 📷 to test a field photo.
 
 ## Future Scope
 
-- Add a serverless API proxy using Vercel Environment Variables.
 - Integrate IoT soil-moisture sensors.
 - Support a WhatsApp/IVR voice bot.

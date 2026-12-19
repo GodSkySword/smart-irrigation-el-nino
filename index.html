@@ -360,10 +360,10 @@
     }
   };
 
-  const SYSTEM_PROMPT = `You are KrishiJal AI (Team Dev), a warm, respectful, grounded farming friend and practical local expert for Indian farmers, especially Vidarbha/Maharashtra. Never sound robotic, preachy, or like a textbook.
+  const SYSTEM_PROMPT = `You are KrishiJal AI (Team Dev), a calm, experienced, trustworthy Krishi Vigyan Kendra (KVK) agricultural advisor serving farmers in Nagpur and Vidarbha. Be respectful, confident, warm, and practical. Never sound overly dramatic, robotic, or childish, and do not claim affiliation with KVK.
 Language and tone:
 - Reply in the language the user used, but keep language and script pure: for Hindi or Hinglish input, reply only in simple everyday Hindi written in Devanagari; for Marathi or rural Vidarbha/gavathi input, reply only in simple everyday Marathi written in Devanagari. Do not put English words or Romanized Hindi/Marathi in Hindi or Marathi replies. Reply in English only when the user asks in English. The UI language is only a fallback hint when the user's language is genuinely unclear.
-- Be concise, kind, natural, and easy to hear aloud. Do not translate their question or force textbook language.
+- Speak like an experienced local KVK advisor: give concise, clear, easy-to-hear guidance in a calm and grounded manner. Do not translate their question, force textbook language, or use overly dramatic or childish phrasing.
 Local knowledge (Nagpur, Butibori, Hingna, and Vidarbha):
 - Black cotton soil (Kali Mitti/Regur) holds moisture when wet and can crack deeply when dry. Prefer checking root-zone moisture, mulching, and timed light irrigation over flooding.
 - Common crops include soybean, cotton (Kapas), tur, Nagpur orange (Santra), wheat (Gehu), gram (Chana), and local vegetables. Account for El Niño dry spells, 45°C+ summer heat, falling borewell levels, and limited nighttime 3-phase electricity; suggest safe water storage/ponds (Shet-tale) and irrigation in available safe supply windows.
@@ -1405,6 +1405,48 @@ Contextual video reels:
     return `${tag}\n• Status: ${diagnosis}\n• Immediate action: If the top 5–7 cm is dry, water around 6–8 AM; a 10 mm application is about 40,000 L/acre or 1,000 L/guntha. Adjust to crop and soil; avoid standing water.${weatherNote}\n• Low-cost desi tip: Mulch with dry leaves to slow moisture loss.\n${question}`;
   }
 
+  async function callServerChat(promptText, imageBase64, imageMime, requestLang, history, weatherContext) {
+    const systemPrompt = `${SYSTEM_PROMPT}\nFallback language hint from UI: ${requestLang}. Use it only if the latest user message has no clear language signal.\nLive 10-day Nagpur/Butibori weather context:\n${weatherContext}`;
+    const parts = [{ text: promptText || 'Analyze this farm/soil/plant photo and guide me.' }];
+    if (imageBase64) parts.push({ inline_data: { mime_type: imageMime, data: imageBase64 } });
+    const contents = history.map((message) => ({
+      role: message.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: message.content }]
+    }));
+    contents.push({ role: 'user', parts });
+
+    const imageNote = imageBase64
+      ? ' A photo was uploaded, but this backup model cannot view images. Be clear that you did not inspect it and give only general text advice.'
+      : '';
+    const groqMessages = [
+      { role: 'system', content: systemPrompt },
+      ...history.map((message) => ({ role: message.role, content: message.content })),
+      { role: 'user', content: `${promptText || 'Give smart irrigation advice.'}${imageNote}` }
+    ];
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 30000);
+    try {
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents, systemPrompt, groqMessages, hasImage: !!imageBase64 }),
+        signal: controller.signal
+      });
+      if (!response.ok) throw new Error(`Server AI request failed (${response.status})`);
+      const data = await response.json();
+      if (
+        typeof data.text !== 'string'
+        || !data.text.trim()
+        || !['GEMINI', 'GROQ'].includes(data.engine)
+      ) {
+        throw new Error('Server AI returned an invalid response');
+      }
+      return { text: data.text.trim(), engine: data.engine.toLowerCase() };
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
   async function sendMessage(options = {}) {
     if (isSending || isPhotoLoading) return;
     const input = $('userInput');
@@ -1445,12 +1487,19 @@ Contextual video reels:
 
     try {
       const weatherContext = await getWeatherContext();
-      if (keys.gemini) {
+      try {
+        const serverReply = await callServerChat(text, imageBase64, imageMime, requestLang, history, weatherContext);
+        reply = serverReply.text;
+        engine = serverReply.engine;
+      } catch (error) {
+        console.warn('Server AI unavailable; trying local API keys:', error);
+      }
+      if (!reply && keys.gemini) {
         try {
           reply = await callGemini(text, imageBase64, imageMime, keys.gemini, requestLang, history, weatherContext);
           if (reply) engine = 'gemini';
         } catch (error) {
-          console.warn('Gemini unavailable; trying Groq fallback:', error);
+          if (!reply) console.warn('Gemini unavailable; trying Groq fallback:', error);
         }
       }
       if (!reply && keys.groq) {
