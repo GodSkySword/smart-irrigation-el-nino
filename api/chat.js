@@ -62,40 +62,68 @@ async function postJson(url, body, headers = {}) {
   }
 }
 
-async function geminiReply(contents, systemPrompt) {
+async function geminiReply(contents, systemPrompt, debug) {
   const key = process.env.GEMINI_API_KEY?.trim();
-  if (!key) return null;
+  if (!key) {
+    debug.geminiStatus = 'NOT_CONFIGURED';
+    debug.geminiError = 'Not configured';
+    return null;
+  }
   try {
     const response = await postJson(
       `${GEMINI_URL}?key=${encodeURIComponent(key)}`,
       { systemInstruction: { parts: [{ text: systemPrompt }] }, contents }
     );
-    if (!response.ok) return null;
+    debug.geminiStatus = response.status;
+    if (!response.ok) {
+      debug.geminiError = `HTTP ${response.status}`;
+      return null;
+    }
     const data = await response.json();
     const text = data.candidates?.[0]?.content?.parts
       ?.map((part) => part.text || '')
       .join('\n')
       .trim();
+    if (!text) {
+      debug.geminiError = 'Empty response';
+      return null;
+    }
     return text ? { text, engine: 'GEMINI' } : null;
-  } catch {
+  } catch (error) {
+    debug.geminiStatus = error?.name === 'AbortError' ? 'TIMEOUT' : 'ERROR';
+    debug.geminiError = error?.name === 'AbortError' ? 'Request timed out' : 'Request failed';
     return null;
   }
 }
 
-async function groqReply(messages) {
+async function groqReply(messages, debug) {
   const key = process.env.GROQ_API_KEY?.trim();
-  if (!key) return null;
+  if (!key) {
+    debug.groqStatus = 'NOT_CONFIGURED';
+    debug.groqError = 'Not configured';
+    return null;
+  }
   try {
     const response = await postJson(
       GROQ_URL,
       { model: 'llama-3.3-70b-versatile', messages: sanitizeGroqMessages(messages) },
       { Authorization: `Bearer ${key}` }
     );
-    if (!response.ok) return null;
+    debug.groqStatus = response.status;
+    if (!response.ok) {
+      debug.groqError = `HTTP ${response.status}`;
+      return null;
+    }
     const data = await response.json();
     const text = data.choices?.[0]?.message?.content?.trim();
+    if (!text) {
+      debug.groqError = 'Empty response';
+      return null;
+    }
     return text ? { text, engine: 'GROQ' } : null;
-  } catch {
+  } catch (error) {
+    debug.groqStatus = error?.name === 'AbortError' ? 'TIMEOUT' : 'ERROR';
+    debug.groqError = error?.name === 'AbortError' ? 'Request timed out' : 'Request failed';
     return null;
   }
 }
@@ -134,11 +162,17 @@ module.exports = async function handler(req, res) {
     return res.status(400).json({ error: 'INVALID_REQUEST' });
   }
 
-  const gemini = await geminiReply(body.contents, body.systemPrompt);
+  const debug = {
+    geminiStatus: null,
+    groqStatus: null,
+    geminiError: null,
+    groqError: null
+  };
+  const gemini = await geminiReply(body.contents, body.systemPrompt, debug);
   if (gemini) return res.status(200).json(gemini);
 
-  const groq = await groqReply(body.groqMessages);
+  const groq = await groqReply(body.groqMessages, debug);
   if (groq) return res.status(200).json(groq);
 
-  return res.status(502).json({ error: 'AI_UNAVAILABLE' });
+  return res.status(502).json({ error: 'AI_UNAVAILABLE', debug });
 };

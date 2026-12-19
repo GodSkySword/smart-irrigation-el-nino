@@ -1440,8 +1440,26 @@ Contextual video reels:
         body: JSON.stringify({ contents, systemPrompt, groqMessages, hasImage: !!imageBase64 }),
         signal: controller.signal
       });
-      if (!response.ok) throw new Error(`Server AI request failed (${response.status})`);
-      const data = await response.json();
+      let data;
+      try {
+        data = await response.json();
+      } catch {
+        data = null;
+      }
+      if (!response.ok) {
+        const debug = data?.debug || {};
+        const details = [
+          ['Gemini', debug.geminiError],
+          ['Groq', debug.groqError]
+        ].filter(([, error]) => typeof error === 'string')
+          .map(([provider, error]) => {
+            const safeError = /^(?:Not configured|HTTP \d{3}|Empty response|Request timed out|Request failed)$/.test(error)
+              ? error
+              : 'Request failed';
+            return `${provider}: ${safeError}`;
+          });
+        throw new Error(details.join('; ') || `HTTP ${response.status}`);
+      }
       if (
         typeof data.text !== 'string'
         || !data.text.trim()
@@ -1450,6 +1468,9 @@ Contextual video reels:
         throw new Error('Server AI returned an invalid response');
       }
       return { text: data.text.trim(), engine: data.engine.toLowerCase() };
+    } catch (error) {
+      if (error instanceof Error && error.message !== 'Failed to fetch') throw error;
+      throw new Error(controller.signal.aborted ? 'Request timed out' : 'Network request failed');
     } finally {
       clearTimeout(timeout);
     }
@@ -1491,6 +1512,7 @@ Contextual video reels:
     const thinking = showThinking();
     let reply = null;
     let engine = 'offline';
+    let serverError = '';
     const responseLang = detectReplyLanguage(text, requestLang);
 
     try {
@@ -1500,6 +1522,7 @@ Contextual video reels:
         reply = serverReply.text;
         engine = serverReply.engine;
       } catch (error) {
+        serverError = error instanceof Error ? error.message : 'Request failed';
         console.warn('Server AI unavailable; trying local API keys:', error);
       }
       if (!reply && keys.gemini) {
@@ -1520,8 +1543,9 @@ Contextual video reels:
       }
       if (!reply) {
         reply = offlineFallback(text, !!imageBase64, responseLang, getWeatherPreparation(responseLang));
-        if (!keys.gemini && !keys.groq && !storageUnavailable && location.protocol !== 'https:') $('liveStatus').textContent = STATUS_TEXT[lang].offlineKeys;
+        if (!serverError && !keys.gemini && !keys.groq && !storageUnavailable && location.protocol !== 'https:') $('liveStatus').textContent = STATUS_TEXT[lang].offlineKeys;
       }
+      if (serverError) $('liveStatus').textContent = `Server AI unavailable (${serverError}).`;
       const parsedVideo = parseVideoTag(reply);
       const parsedReply = parseStatusTag(parsedVideo.text);
       const videoTag = parsedVideo.tag || detectVideoTopic(text);
