@@ -315,6 +315,9 @@
       mr: { id: 'X8EOYrneW74', title: 'बियाण्यांची उगवण क्षमता चाचणी (27 sec)', url: 'https://www.youtube.com/watch?v=X8EOYrneW74' }
     }
   };
+  VIDEO_REELS.LOW_COST = VIDEO_REELS.COMPOST;
+  VIDEO_REELS.WATER_SAVE = VIDEO_REELS.WATER_DRIP;
+  VIDEO_REELS.LESS_WATER = VIDEO_REELS.WATER_DRIP;
 
   const UI = {
     en: {
@@ -384,7 +387,7 @@ Required response format (every reply, including photo replies):
   - Leaves with brown scraped/skeletonized patches or netted spots: identify likely leaf-skeletonizer or surface-feeding pest damage; use [STATUS:RED] or [STATUS:YELLOW] according to severity. Recommend an evening organic Neem Oil spray, light watering at the base, and organic compost/Jeevamrut to support healthy new leaves.
   - Distinguish visible symptoms from confirmed causes; if the photo is unclear, say what is uncertain, use [STATUS:YELLOW], and ask for one clearer close-up or the most useful missing detail.
 Contextual video reels:
-- Only when the user's question or photo directly relates to one of these topics, append exactly one matching tag as the final non-spoken content, after the follow-up question: [VIDEO:WATER_DRIP], [VIDEO:MULCHING], [VIDEO:COMPOST], [VIDEO:PEST_NEEM], or [VIDEO:SEEDS].
+- Only when the user's question or photo directly relates to one of these topics, append exactly one matching tag as the final non-spoken content, after the follow-up question: [VIDEO:WATER_DRIP], [VIDEO:MULCHING], [VIDEO:COMPOST], [VIDEO:PEST_NEEM], [VIDEO:SEEDS], [VIDEO:LOW_COST], [VIDEO:WATER_SAVE], or [VIDEO:LESS_WATER].
 - Never append more than one [VIDEO:...] tag. Output no video tag when none of these topics directly matches, and never include a YouTube URL or link in the reply.`;
 
   const ENGINE_LABELS = { gemini: 'Gemini', groq: 'Groq', offline: 'Offline' };
@@ -443,10 +446,9 @@ Contextual video reels:
   };
   const $ = (id) => document.getElementById(id);
   function recognitionLocale() {
-    const preferred = (navigator.languages || [navigator.language]).find((locale) => /^(en|hi|mr)(-|$)/i.test(locale)) || 'en-IN';
-    const language = preferred.split('-')[0].toLowerCase();
-    return { en: 'en-IN', hi: 'hi-IN', mr: 'mr-IN' }[language];
+    return { en: 'en-IN', hi: 'hi-IN', mr: 'mr-IN' }[lang] || 'en-IN';
   }
+  const MAX_VISIBLE_MESSAGES = 100;
   let photoReadId = 0;
   let isPhotoLoading = false;
   let isSending = false;
@@ -499,6 +501,9 @@ Contextual video reels:
 
   function detectVideoTopic(text) {
     const topicRules = [
+      ['LESS_WATER', /\b(?:less water|use less water|kam pani)\b|कम पानी|कमी पाणी/i],
+      ['WATER_SAVE', /\b(?:save water|water saving|water conservation)\b|पानी बचा|पाणी वाचव/i],
+      ['LOW_COST', /\b(?:low[\s-]?cost|cheap|budget)\b|सस्ता|कम खर्च|कमी खर्च/i],
       ['WATER_DRIP', /\b(?:drip|thibak)\b|ठिबक|ड्रिप/i],
       ['MULCHING', /\bmulch(?:ing)?\b|मल्च|आच्छादन|आच्छाद/i],
       ['COMPOST', /\b(?:compost|khad|gandul|vermicompost)\b|खाद|खत|गांडूळ|गांडुल/i],
@@ -734,6 +739,7 @@ Contextual video reels:
       message.append(speak, speechStatus);
     }
     box.appendChild(message);
+    while (box.children.length > MAX_VISIBLE_MESSAGES) box.firstElementChild.remove();
     scrollMessages();
     return message;
   }
@@ -743,7 +749,9 @@ Contextual video reels:
     message.className = 'msg ai thinking';
     message.textContent = STATUS_TEXT[lang].thinking;
     message.setAttribute('role', 'status');
-    $('messages').appendChild(message);
+    const box = $('messages');
+    box.appendChild(message);
+    while (box.children.length > MAX_VISIBLE_MESSAGES) box.firstElementChild.remove();
     scrollMessages();
     return message;
   }
