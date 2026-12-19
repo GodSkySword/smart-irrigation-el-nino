@@ -1,4 +1,4 @@
-const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+const GEMINI_MODELS = ['gemini-3.0-flash', 'gemini-2.5-flash'];
 const GROQ_MODEL = 'llama-3.3-70b-versatile';
 const GEMINI_TIMEOUT_MS = 18000;
 const GROQ_TIMEOUT_MS = 15000;
