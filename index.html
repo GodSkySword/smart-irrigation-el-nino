@@ -2,480 +2,470 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>KrishiJal AI — Smart Irrigation Assistant</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>KrishiJal AI — Team Dev</title>
   <style>
     :root {
       --bg: #F8FAF6;
       --card: #FFFFFF;
       --green: #1B5E20;
-      --green-light: #E8F5E9;
+      --green-soft: #E8F5E9;
       --orange: #D96B27;
-      --orange-light: #FFF3E0;
+      --orange-soft: #FFF3E0;
       --text: #1E241E;
       --muted: #5A655A;
       --border: #DCE4DC;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-    body { background: var(--bg); color: var(--text); line-height: 1.5; padding-bottom: 40px; }
+    body { background: var(--bg); color: var(--text); height: 100dvh; display: flex; flex-direction: column; }
 
     /* Header */
     header {
-      background: var(--green); color: #fff; padding: 16px 20px;
-      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px;
-      position: sticky; top: 0; z-index: 10; box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+      background: var(--green); color: #fff; padding: 10px 14px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.15); flex-shrink: 0;
     }
-    .brand h1 { font-size: 1.25rem; font-weight: 700; }
-    .brand p { font-size: 0.78rem; opacity: 0.9; }
-    .lang-bar { display: flex; gap: 6px; }
-    .lang-btn {
-      background: rgba(255,255,255,0.18); color: #fff; border: 1px solid rgba(255,255,255,0.4);
-      padding: 6px 12px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.85rem;
+    .brand h1 { font-size: 1.1rem; font-weight: 700; }
+    .brand small { font-size: 0.72rem; opacity: 0.9; display: block; }
+    .top-actions { display: flex; align-items: center; gap: 6px; }
+    .lang-btn, .icon-btn {
+      background: rgba(255,255,255,0.18); color: #fff; border: 1px solid rgba(255,255,255,0.35);
+      padding: 5px 9px; border-radius: 6px; cursor: pointer; font-size: 0.8rem; font-weight: 600;
     }
     .lang-btn.active { background: var(--orange); border-color: var(--orange); }
 
-    /* Disclosure Badge */
-    .badge-bar {
-      background: var(--orange-light); color: #8A3F10; text-align: center;
-      font-size: 0.78rem; padding: 6px 12px; border-bottom: 1px solid #F0D2B8; font-weight: 600;
+    /* Tabs + Disclosure */
+    .badge {
+      background: var(--orange-soft); color: #8A3F10; text-align: center;
+      font-size: 0.72rem; padding: 4px 8px; border-bottom: 1px solid #F0D2B8; font-weight: 600; flex-shrink: 0;
+    }
+    .tabs { display: flex; background: #fff; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+    .tab {
+      flex: 1; padding: 10px; text-align: center; font-weight: 600; font-size: 0.9rem;
+      color: var(--muted); border: none; background: none; cursor: pointer; border-bottom: 3px solid transparent;
+    }
+    .tab.active { color: var(--green); border-bottom-color: var(--orange); background: var(--green-soft); }
+
+    /* Chat Area */
+    #chatView { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+    .messages {
+      flex: 1; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px;
+      max-width: 820px; width: 100%; margin: 0 auto;
+    }
+    .msg {
+      max-width: 86%; padding: 11px 14px; border-radius: 14px; font-size: 0.94rem; line-height: 1.48;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06); white-space: pre-wrap;
+    }
+    .msg.ai { background: #fff; border: 1px solid var(--border); align-self: flex-start; border-bottom-left-radius: 4px; }
+    .msg.user { background: var(--green); color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
+    .msg img { max-width: 220px; border-radius: 8px; display: block; margin-bottom: 6px; }
+    .speak-btn {
+      margin-top: 6px; background: var(--green-soft); color: var(--green); border: 1px solid var(--border);
+      padding: 4px 10px; border-radius: 14px; font-size: 0.78rem; font-weight: 600; cursor: pointer; display: inline-block;
     }
 
-    /* Container & Cards */
-    .container { max-width: 980px; margin: 20px auto; padding: 0 16px; display: grid; gap: 20px; }
-    .card {
-      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
-      padding: 20px; box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+    /* Quick Prompts */
+    .quick-bar {
+      display: flex; gap: 6px; overflow-x: auto; padding: 6px 12px; background: var(--bg);
+      max-width: 820px; width: 100%; margin: 0 auto; flex-shrink: 0;
     }
-    .card h2 { color: var(--green); font-size: 1.15rem; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-
-    /* Forms & Buttons */
-    label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 4px; color: var(--muted); }
-    select, input[type="number"], input[type="text"], textarea {
-      width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px;
-      font-size: 0.95rem; background: #fff; color: var(--text);
+    .chip {
+      background: #fff; border: 1px solid var(--green); color: var(--green); padding: 5px 10px;
+      border-radius: 16px; font-size: 0.78rem; white-space: nowrap; cursor: pointer; font-weight: 600;
     }
-    .btn {
-      background: var(--green); color: #fff; border: none; padding: 10px 18px;
-      border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 0.95rem; margin-top: 10px;
+
+    /* Photo Preview Bar */
+    .preview-bar {
+      display: none; align-items: center; gap: 10px; padding: 8px 14px;
+      background: var(--orange-soft); border-top: 1px solid #F0D2B8; max-width: 820px; width: 100%; margin: 0 auto;
     }
-    .btn-orange { background: var(--orange); }
-    .btn:hover { opacity: 0.92; }
+    .preview-bar img { height: 48px; width: 48px; object-fit: cover; border-radius: 6px; }
+    .preview-bar span { font-size: 0.8rem; color: #8A3F10; flex: 1; }
 
-    /* Output Box */
-    .result-box {
-      margin-top: 14px; padding: 14px; border-radius: 10px;
-      background: var(--green-light); border-left: 4px solid var(--green);
-      display: none;
+    /* Bottom Input Dock */
+    .dock {
+      background: #fff; border-top: 1px solid var(--border); padding: 8px 10px;
+      display: flex; align-items: center; gap: 6px; max-width: 820px; width: 100%; margin: 0 auto; flex-shrink: 0;
     }
-    .result-box.alert { background: var(--orange-light); border-left-color: var(--orange); }
-    .result-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 8px; }
-    .stat { background: #fff; padding: 10px; border-radius: 8px; border: 1px solid var(--border); }
-    .stat small { color: var(--muted); font-size: 0.75rem; display: block; }
-    .stat strong { font-size: 1.05rem; color: var(--green); }
-
-    /* Photo Preview */
-    .upload-zone {
-      border: 2px dashed var(--green); border-radius: 10px; padding: 18px;
-      text-align: center; background: var(--green-light); cursor: pointer;
+    .dock input[type="text"] {
+      flex: 1; padding: 10px 12px; border: 1px solid var(--border); border-radius: 20px; font-size: 0.94rem; outline: none;
     }
-    #photoPreview { max-width: 100%; max-height: 240px; border-radius: 8px; margin-top: 12px; display: none; }
+    .round-btn {
+      width: 42px; height: 42px; border-radius: 50%; border: none; color: #fff; font-size: 1.15rem;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .btn-cam { background: var(--orange); }
+    .btn-mic { background: var(--green); }
+    .btn-mic.listening { background: #C62828; animation: pulse 1s infinite; }
+    .btn-send { background: var(--green); }
+    @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.08); } 100% { transform: scale(1); } }
 
-    /* Chat */
-    .chat-row { display: flex; gap: 8px; margin-top: 10px; }
-    .chat-row input { flex: 1; }
-    .chat-row .btn { margin-top: 0; }
-
-    /* Video Cards */
+    /* Videos View */
+    #videoView { display: none; flex: 1; overflow-y: auto; padding: 14px; max-width: 820px; width: 100%; margin: 0 auto; }
     .video-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
-    .video-card {
-      border: 1px solid var(--border); border-radius: 10px; padding: 14px;
-      background: #FCFDFB; display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
+    .v-card {
+      background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 14px;
+      display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
     }
-    .video-card h3 { font-size: 0.95rem; color: var(--green); }
-    .video-card p { font-size: 0.84rem; color: var(--muted); }
-    .vid-link {
-      display: inline-block; text-align: center; text-decoration: none;
-      background: var(--orange); color: #fff; padding: 7px 12px; border-radius: 6px;
-      font-size: 0.85rem; font-weight: 600;
+    .v-tag { font-size: 0.7rem; font-weight: 700; color: var(--orange); letter-spacing: 0.5px; }
+    .v-card h3 { font-size: 0.95rem; color: var(--green); }
+    .v-card p { font-size: 0.83rem; color: var(--muted); }
+    .v-btn {
+      display: inline-block; text-align: center; text-decoration: none; background: var(--orange);
+      color: #fff; padding: 8px 12px; border-radius: 8px; font-size: 0.84rem; font-weight: 600;
     }
-    .vid-link.pending { background: #9AA39A; pointer-events: none; }
-    footer { text-align: center; font-size: 0.8rem; color: var(--muted); margin-top: 24px; }
+    .v-btn.pending { background: #9AA39A; pointer-events: none; }
+
+    /* Modal */
+    .modal-bg {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+      align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal { background: #fff; border-radius: 12px; padding: 18px; max-width: 420px; width: 100%; }
+    .modal h3 { color: var(--green); margin-bottom: 10px; }
+    .modal label { display: block; font-size: 0.8rem; font-weight: 600; margin-top: 10px; color: var(--muted); }
+    .modal input { width: 100%; padding: 9px; border: 1px solid var(--border); border-radius: 8px; margin-top: 4px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+    .m-btn { padding: 8px 14px; border-radius: 8px; border: none; font-weight: 600; cursor: pointer; }
   </style>
 </head>
 <body>
 
 <header>
   <div class="brand">
-    <h1 id="t_title">KrishiJal AI</h1>
-    <p id="t_sub">Smart Irrigation & Climate-Resilient Farming (PS-1.1)</p>
+    <h1>🌱 KrishiJal AI</h1>
+    <small>Team Dev • Smart Irrigation (PS-1.1)</small>
   </div>
-  <div class="lang-bar">
-    <button class="lang-btn active" onclick="setLang('en')">English</button>
-    <button class="lang-btn" onclick="setLang('hi')">हिंदी</button>
-    <button class="lang-btn" onclick="setLang('mr')">मराठी</button>
+  <div class="top-actions">
+    <button class="lang-btn active" onclick="setLang('en')">EN</button>
+    <button class="lang-btn" onclick="setLang('hi')">हिं</button>
+    <button class="lang-btn" onclick="setLang('mr')">मरा</button>
+    <button class="icon-btn" onclick="openKeys()" title="API Keys">⚙️</button>
   </div>
 </header>
 
-<div class="badge-bar" id="t_badge">
-  Prototype Demo • Simulated/Curated Test Data • AI-Assisted (Not an official govt advisory)
+<div class="badge" id="t_badge">
+  Prototype Demo • Team Dev • AI-Assisted (Voice + Camera)
 </div>
 
-<div class="container">
-
-  <!-- 1. Smart Irrigation Calculator -->
-  <section class="card">
-    <h2 id="t_calc_head">💧 Smart Irrigation Scheduler</h2>
-    <div class="grid-2">
-      <div>
-        <label id="t_crop_lbl">Crop</label>
-        <select id="crop">
-          <option value="soybean">Soybean</option>
-          <option value="cotton">Cotton</option>
-          <option value="wheat">Wheat</option>
-          <option value="vegetables">Vegetables</option>
-        </select>
-      </div>
-      <div>
-        <label id="t_soil_lbl">Soil Type</label>
-        <select id="soil">
-          <option value="black">Black / Clay Soil</option>
-          <option value="loam">Loam Soil</option>
-          <option value="sandy">Sandy Soil</option>
-        </select>
-      </div>
-      <div>
-        <label id="t_area_lbl">Plot Size (Acres)</label>
-        <input type="number" id="area" value="1" min="0.25" step="0.25" />
-      </div>
-      <div>
-        <label id="t_weather_lbl">Weather Condition</label>
-        <select id="weather">
-          <option value="normal">Normal Day</option>
-          <option value="hot">Hot / Dry</option>
-          <option value="heatwave">El Niño Heatwave</option>
-          <option value="rain">Rain Expected (24h)</option>
-        </select>
-      </div>
-    </div>
-    <button class="btn" id="t_calc_btn" onclick="calculateIrrigation()">Calculate Water Plan</button>
-    <div id="calcResult" class="result-box"></div>
-  </section>
-
-  <!-- 2. Photo Upload & Missing-Photo Check -->
-  <section class="card">
-    <h2 id="t_photo_head">📷 Soil / Plant Photo Check (Demo Set Ready)</h2>
-    <div class="upload-zone" onclick="document.getElementById('photoInput').click()">
-      <p id="t_upload_hint">Click to upload a Soil, Leaf, or Plant photo</p>
-      <input type="file" id="photoInput" accept="image/*" style="display:none" onchange="handlePhoto(event)" />
-    </div>
-    <img id="photoPreview" alt="Preview" />
-    <div style="margin-top:10px;">
-      <label id="t_cat_lbl">Select Sample Case (for Demo Test)</label>
-      <select id="photoCategory">
-        <option value="dry_soil">Dry / Cracked Soil</option>
-        <option value="moist_soil">Healthy Moist Soil</option>
-        <option value="wilted">Wilted / Water-Stressed Plant</option>
-        <option value="healthy">Healthy Green Plant</option>
-        <option value="yellow_leaf">Yellowing / Stressed Leaf</option>
-        <option value="waterlogged">Waterlogged / Over-Irrigated Soil</option>
-      </select>
-    </div>
-    <button class="btn btn-orange" id="t_analyze_btn" onclick="analyzePhoto()">Analyze Photo</button>
-    <div id="photoResult" class="result-box"></div>
-  </section>
-
-  <!-- 3. Voice + Text Assistant -->
-  <section class="card">
-    <h2 id="t_chat_head">🎙️ Ask Assistant (Voice / Text)</h2>
-    <div class="chat-row">
-      <input type="text" id="chatInput" placeholder="Ask about watering, heatwave, compost..." />
-      <button class="btn btn-orange" onclick="startVoice()" title="Voice Input">🎤</button>
-      <button class="btn" id="t_ask_btn" onclick="askAssistant()">Ask</button>
-    </div>
-    <div id="chatResult" class="result-box"></div>
-  </section>
-
-  <!-- 4. Video Guidance Slots (5 Categories) -->
-  <section class="card">
-    <h2 id="t_vid_head">🎬 Learning Videos (Short Animated Guides)</h2>
-    <div id="videoGrid" class="video-grid"></div>
-  </section>
-
+<div class="tabs">
+  <button class="tab active" id="tabChat" onclick="switchTab('chat')">🎙️ AI Assistant</button>
+  <button class="tab" id="tabVid" onclick="switchTab('vid')">🎬 Video Guides (5)</button>
 </div>
 
-<footer>
-  <p id="t_footer">El Niño 2026–27 Hackathon • TGPCET Nagpur • AI & YouTube credits acknowledged</p>
-</footer>
+<!-- CHAT VIEW -->
+<div id="chatView">
+  <div class="messages" id="messages"></div>
+
+  <div class="quick-bar" id="quickBar"></div>
+
+  <div class="preview-bar" id="previewBar">
+    <img id="previewImg" alt="preview" />
+    <span id="previewText">Photo ready! Add voice/text or tap Send.</span>
+    <button class="m-btn" style="background:#ddd;" onclick="clearPhoto()">✕</button>
+  </div>
+
+  <div class="dock">
+    <input type="file" id="camInput" accept="image/*" capture="environment" style="display:none" onchange="onPhotoSelect(event)" />
+    <button class="round-btn btn-cam" onclick="document.getElementById('camInput').click()" title="Camera / Photo">📷</button>
+    <button class="round-btn btn-mic" id="micBtn" onclick="toggleVoice()" title="Speak">🎤</button>
+    <input type="text" id="userInput" placeholder="Bolo ya likho... (e.g. 2 ekar soyabean, maati sukli)" onkeydown="if(event.key==='Enter') sendMessage()" />
+    <button class="round-btn btn-send" onclick="sendMessage()" title="Send">➤</button>
+  </div>
+</div>
+
+<!-- VIDEOS VIEW -->
+<div id="videoView">
+  <div class="video-grid" id="videoGrid"></div>
+</div>
+
+<!-- API KEYS MODAL -->
+<div class="modal-bg" id="keyModal">
+  <div class="modal">
+    <h3>⚙️ API Keys Setup (Saved Locally)</h3>
+    <p style="font-size:0.78rem; color:var(--muted);">Keys stay only in this browser (never uploaded to GitHub).</p>
+    <label>Gemini API Key (Primary — Photo + Chat)</label>
+    <input type="password" id="geminiKeyInput" placeholder="Paste Gemini Key..." />
+    <label>Groq API Key (Fast Backup — Chat)</label>
+    <input type="password" id="groqKeyInput" placeholder="Paste gsk_... Key..." />
+    <div class="modal-actions">
+      <button class="m-btn" style="background:#eee;" onclick="closeKeys()">Cancel</button>
+      <button class="m-btn" style="background:var(--green); color:#fff;" onclick="saveKeys()">Save</button>
+    </div>
+  </div>
+</div>
 
 <script>
-  // --- State & Translations ---
   let lang = 'en';
+  let pendingImageBase64 = null;
+  let pendingImageMime = null;
+  let pendingImageUrl = null;
+  let recognition = null;
 
-  const T = {
-    en: {
-      title: 'KrishiJal AI',
-      sub: 'Smart Irrigation & Climate-Resilient Farming (PS-1.1)',
-      badge: 'Prototype Demo • Simulated/Curated Test Data • AI-Assisted (Not an official govt advisory)',
-      calcHead: '💧 Smart Irrigation Scheduler',
-      cropLbl: 'Crop', soilLbl: 'Soil Type', areaLbl: 'Plot Size (Acres)', weatherLbl: 'Weather Condition',
-      calcBtn: 'Calculate Water Plan',
-      photoHead: '📷 Soil / Plant Photo Check (Demo Set Ready)',
-      uploadHint: 'Click to upload a Soil, Leaf, or Plant photo',
-      catLbl: 'Select Sample Case (for Demo Test)',
-      analyzeBtn: 'Analyze Photo',
-      chatHead: '🎙️ Ask Assistant (Voice / Text)',
-      askBtn: 'Ask',
-      chatPh: 'Ask about watering, heatwave, compost...',
-      vidHead: '🎬 Learning Videos (Short Animated Guides)',
-      footer: 'El Niño 2026–27 Hackathon • TGPCET Nagpur • AI & YouTube credits acknowledged',
-      waterReq: 'Water Needed', timeWin: 'Best Time', saved: 'Water Saved vs Flood', costTip: 'Low-Cost Tip',
-      skipRain: '🌧️ Rain Expected: SKIP irrigation today! Saves 100% pump run & prevents root rot.',
-      nextPhoto: 'Next Photo Check:',
-      vidPending: 'Link Coming Soon',
-      vidWatch: 'Watch Video'
-    },
-    hi: {
-      title: 'कृषिजल AI',
-      sub: 'स्मार्ट सिंचाई और जलवायु-अनुकूल खेती (PS-1.1)',
-      badge: 'प्रोटोटाइप डेमो • अनुमानित/क्यूरेटेड डेटा • AI-सहायता प्राप्त (सरकारी सलाह नहीं)',
-      calcHead: '💧 स्मार्ट सिंचाई कैलकुलेटर',
-      cropLbl: 'फसल', soilLbl: 'मिट्टी का प्रकार', areaLbl: 'खेत का आकार (एकड़)', weatherLbl: 'मौसम की स्थिति',
-      calcBtn: 'पानी का प्लान निकालें',
-      photoHead: '📷 मिट्टी / पौधे की फोटो जांच',
-      uploadHint: 'मिट्टी, पत्ती या पौधे की फोटो अपलोड करने के लिए क्लिक करें',
-      catLbl: 'डेमो टेस्ट के लिए स्थिति चुनें',
-      analyzeBtn: 'फोटो जांचें',
-      chatHead: '🎙️ सहायक से पूछें (बोलकर या लिखकर)',
-      askBtn: 'पूछें',
-      chatPh: 'पानी, गर्मी, खाद या बीज के बारे में पूछें...',
-      vidHead: '🎬 सीखने के वीडियो (छोटे एनिमेटेड गाइड)',
-      footer: 'एल नीनो 2026–27 हैकाथॉन • TGPCET नागपुर • AI एवं YouTube स्रोत स्वीकार्य',
-      waterReq: 'जरूरी पानी', timeWin: 'सही समय', saved: 'बचा हुआ पानी', costTip: 'कम खर्च उपाय',
-      skipRain: '🌧️ बारिश की संभावना: आज सिंचाई रोकें! पानी और बिजली दोनों की बचत होगी।',
-      nextPhoto: 'अगली फोटो जांच:',
-      vidPending: 'लिंक जल्द जुड़ेगा',
-      vidWatch: 'वीडियो देखें'
-    },
-    mr: {
-      title: 'कृषिजल AI',
-      sub: 'स्मार्ट सिंचन आणि हवामान-सक्षम शेती (PS-1.1)',
-      badge: 'प्रोटोटाइप डेमो • नमुना/क्यूरेटेड डेटा • AI-आधारित (सरकारी सल्ला नाही)',
-      calcHead: '💧 स्मार्ट सिंचन नियोजक',
-      cropLbl: 'पीक', soilLbl: 'जमिनीचा प्रकार', areaLbl: 'क्षेत्रफळ (एकर)', weatherLbl: 'हवामान स्थिती',
-      calcBtn: 'पाण्याचे नियोजन करा',
-      photoHead: '📷 माती / रोपाच्या फोटोची तपासणी',
-      uploadHint: 'माती, पान किंवा रोपाचा फोटो अपलोड करण्यासाठी क्लिक करा',
-      catLbl: 'डेमो टेस्टसाठी प्रकार निवडा',
-      analyzeBtn: 'फोटो तपासा',
-      chatHead: '🎙️ सहाय्यकाला विचारा (आवाज / मजकूर)',
-      askBtn: 'विचारा',
-      chatPh: 'पाणी, उष्णता, खत किंवा बियाण्याबद्दल विचारा...',
-      vidHead: '🎬 मार्गदर्शक व्हिडिओ (लहान अॅनिमेटेड गाइड)',
-      footer: 'एल निनो 2026–27 हॅकाथॉन • TGPCET नागपूर • AI आणि YouTube संदर्भ मान्य',
-      waterReq: 'आवश्यक पाणी', timeWin: 'योग्य वेळ', saved: 'वाचलेले पाणी', costTip: 'कमी खर्चाचा उपाय',
-      skipRain: '🌧️ पावसाची शक्यता: आज पाणी देणे टाळा! पाणी आणि वीज दोन्हीची बचत होईल.',
-      nextPhoto: 'पुढील फोटो सूचना:',
-      vidPending: 'लिंक लवकरच येईल',
-      vidWatch: 'व्हिडिओ पहा'
-    }
-  };
-
-  // --- Video Placeholders (Paste YouTube URLs in `url` when teammate sends them) ---
+  // --- 5 TAGGED VIDEO SLOTS (GitHub AI can update `url` using these exact TAGs) ---
   const VIDEOS = [
     {
-      url: '', // <-- Yahan link paste karein
-      en: { t: '1. Biodegradable Waste to Compost', s: 'Convert kitchen & farm waste into rich organic compost.' },
-      hi: { t: '1. जैविक कचरे से खाद बनाएं', s: 'घर और खेत के कचरे से आसान तरीके से खाद तैयार करें।' },
-      mr: { t: '1. ओल्या कचऱ्यापासून खत', s: 'घरगुती व शेतीतील कचऱ्यापासून सेंद्रिय खत तयार करा.' }
+      tag: 'COMPOST', url: '',
+      en: { t: 'Biodegradable Waste to Compost', s: 'Turn kitchen & farm waste into rich organic compost.' },
+      hi: { t: 'जैविक कचरे से खाद बनाएं', s: 'घर और खेत के कचरे से आसान तरीके से खाद तैयार करें।' },
+      mr: { t: 'ओल्या कचऱ्यापासून खत', s: 'घरगुती व शेतीतील कचऱ्यापासून सेंद्रिय खत तयार करा.' }
     },
     {
-      url: '',
-      en: { t: '2. Low-Cost Organic Farming', s: 'Use Jeevamrut & compost to cut chemical fertilizer costs.' },
-      hi: { t: '2. सस्ती जैविक खेती', s: 'जीवामृत और देशी खाद से खेती का खर्च कम करें।' },
-      mr: { t: '2. कमी खर्चाची सेंद्रिय शेती', s: 'जीवामृत व सेंद्रिय खताने रासायनिक खतांचा खर्च कमी करा.' }
+      tag: 'LOW_COST', url: '',
+      en: { t: 'Low-Cost Organic Farming', s: 'Use Jeevamrut & compost to cut chemical costs.' },
+      hi: { t: 'सस्ती जैविक खेती', s: 'जीवामृत और देशी खाद से खेती का खर्च कम करें।' },
+      mr: { t: 'कमी खर्चाची सेंद्रिय शेती', s: 'जीवामृत व सेंद्रिय खताने रासायनिक खर्च कमी करा.' }
     },
     {
-      url: '',
-      en: { t: '3. Water-Saving Methods', s: 'Mulching, morning watering & greywater reuse tips.' },
-      hi: { t: '3. पानी बचाने के उपाय', s: 'मल्चिंग और सुबह की सिंचाई से नमी बचाएं।' },
-      mr: { t: '3. पाणी वाचवण्याचे उपाय', s: 'मल्चिंग आणि सकाळच्या सिंचनाने ओलावा टिकवा.' }
+      tag: 'WATER_SAVE', url: '',
+      en: { t: 'Water-Saving Techniques', s: 'Mulching, early-morning watering & moisture lock.' },
+      hi: { t: 'पानी बचाने के उपाय', s: 'मल्चिंग और सुबह की सिंचाई से मिट्टी की नमी बचाएं।' },
+      mr: { t: 'पाणी वाचवण्याचे उपाय', s: 'मल्चिंग आणि सकाळच्या सिंचनाने ओलावा टिकवा.' }
     },
     {
-      url: '',
-      en: { t: '4. Healthy Seed Selection', s: 'Simple salt-water test & organic seed treatment.' },
-      hi: { t: '4. स्वस्थ बीज की पहचान', s: 'नमक-पानी जांच और जैविक बीज उपचार सीखें।' },
-      mr: { t: '4. निरोगी बियाणे निवड', s: 'मीठ-पाणी चाचणी व सेंद्रिय बीजप्रक्रिया शिका.' }
+      tag: 'SEEDS', url: '',
+      en: { t: 'Healthy Seed Selection', s: 'Simple salt-water test & organic seed treatment.' },
+      hi: { t: 'स्वस्थ बीज की पहचान', s: 'नमक-पानी जांच और जैविक बीज उपचार सीखें।' },
+      mr: { t: 'निरोगी बियाणे निवड', s: 'मीठ-पाणी चाचणी व सेंद्रिय बीजप्रक्रिया शिका.' }
     },
     {
-      url: '',
-      en: { t: '5. Less-Water Modern Farming', s: 'Drip & alternate furrow irrigation for dry weather.' },
-      hi: { t: '5. कम पानी में आधुनिक खेती', s: 'ड्रिप और वैकल्पिक नाली सिंचाई से पैदावार बचाएं।' },
-      mr: { t: '5. कमी पाण्यातील आधुनिक शेती', s: 'ठिबक आणि सरी सिंचनाने पीक सुरक्षित ठेवा.' }
+      tag: 'LESS_WATER', url: '',
+      en: { t: 'Less-Water Modern Farming', s: 'Drip & alternate furrow irrigation for dry weather.' },
+      hi: { t: 'कम पानी में आधुनिक खेती', s: 'ड्रिप और वैकल्पिक नाली सिंचाई से फसल बचाएं।' },
+      mr: { t: 'कमी पाण्यातील आधुनिक शेती', s: 'ठिबक आणि सरी सिंचनाने पीक सुरक्षित ठेवा.' }
     }
   ];
 
-  // --- Photo Knowledge Base ---
-  const PHOTO_KB = {
-    dry_soil: {
-      en: { d: 'Soil appears very dry with low moisture.', a: 'Give light morning irrigation + apply dry-leaf mulching.', n: 'Please upload 1 close-up photo of the plant stem/base to check wilting.' },
-      hi: { d: 'मिट्टी बहुत सूखी दिख रही है, नमी कम है।', a: 'सुबह हल्की सिंचाई करें और सूखे पत्तों की मल्चिंग लगाएं।', n: 'एक फोटो पौधे के तने/जड़ के पास से और डालें।' },
-      mr: { d: 'माती खूप कोरडी दिसत आहे, ओलावा कमी आहे.', a: 'सकाळी हलके पाणी द्या आणि सुक्या पानांचे आच्छादन (मल्चिंग) करा.', n: 'मुळांजवळील किंवा खोडाचा १ क्लोज-अप फोटो अपलोड करा.' }
+  const UI = {
+    en: {
+      welcome: 'Namaste! I am KrishiJal AI (Team Dev).\n\n🎤 Tap Mic and speak in English, Hindi, or Marathi.\n📷 Tap Camera to click a Soil or Leaf photo (keep it close and well-lit).\n\nTell me your crop & plot size (acre/guntha), or send a photo!',
+      ph: 'Speak or type here...',
+      chips: ['2 acre soybean, dry soil', 'How to save water in heatwave?', 'Make cheap compost at home'],
+      watch: '▶ Watch Video', pending: 'Link Coming Soon', listen: '🔊 Listen'
     },
-    moist_soil: {
-      en: { d: 'Good soil moisture detected.', a: 'No irrigation needed today. Recheck after 24–48 hours.', n: 'Upload 1 wide photo of the field to verify even moisture.' },
-      hi: { d: 'मिट्टी में अच्छी नमी मौजूद है।', a: 'आज पानी देने की जरूरत नहीं है। 24–48 घंटे बाद दोबारा देखें।', n: 'पूरे खेत की नमी जांचने के लिए 1 दूर की फोटो डालें।' },
-      mr: { d: 'मातीमध्ये योग्य ओलावा आहे.', a: 'आज पाणी देण्याची गरज नाही. २४–४८ तासांनंतर पुन्हा तपासा.', n: 'पूर्ण शेताचा १ फोटो अपलोड करा.' }
+    hi: {
+      welcome: 'नमस्ते! मैं कृषिजल AI (Team Dev) हूँ।\n\n🎤 माइक दबाकर अपनी भाषा (हिंदी/मराठी/गवाठी) में बोलें।\n📷 कैमरा दबाकर मिट्टी या पत्ती की साफ, पास से फोटो खींचें।\n\nअपनी फसल और खेत (एकड़/गुंठा) बताएं या फोटो भेजें!',
+      ph: 'बोलकर या लिखकर पूछें...',
+      chips: ['2 एकड़ सोयाबीन, मिट्टी सूखी है', 'गर्मी में पानी कैसे बचाएं?', 'कचरे से सस्ती खाद कैसे बनाएं?'],
+      watch: '▶ वीडियो देखें', pending: 'लिंक जल्द जुड़ेगा', listen: '🔊 सुनें'
     },
-    wilted: {
-      en: { d: 'Leaves look droopy — signs of water/heat stress.', a: 'Irrigate early morning or evening; avoid midday watering.', n: 'Upload 1 photo of the surrounding soil surface.' },
-      hi: { d: 'पत्तियां मुरझाई हैं — गर्मी या पानी की कमी के संकेत।', a: 'सुबह या शाम को पानी दें; दोपहर में सिंचाई न करें।', n: 'पौधे के पास की मिट्टी की 1 फोटो और डालें।' },
-      mr: { d: 'पाने कोमेजलेली आहेत — उष्णता किंवा पाण्याची कमतरता.', a: 'सकाळी किंवा संध्याकाळी पाणी द्या; दुपारी टाळा.', n: 'रोपाजवळच्या मातीचा १ फोटो अपलोड करा.' }
-    },
-    healthy: {
-      en: { d: 'Plant looks healthy and well-hydrated.', a: 'Continue scheduled low-water irrigation.', n: 'Optional: upload underside of 1 leaf to double-check for pests.' },
-      hi: { d: 'पौधा स्वस्थ और हरा-भरा दिख रहा है।', a: 'नियमित कम पानी वाला शेड्यूल जारी रखें।', n: 'अतिरिक्त जांच के लिए पत्ती के निचले हिस्से की 1 फोटो डाल सकते हैं।' },
-      mr: { d: 'रोप निरोगी आणि टवटवीत आहे.', a: 'कमी पाण्याचे नियमित वेळापत्रक सुरू ठेवा.', n: 'कीड तपासण्यासाठी एका पानाच्या खालच्या बाजूचा फोटो टाकू शकता.' }
-    },
-    yellow_leaf: {
-      en: { d: 'Yellowing detected — could be over-watering or nutrient gap.', a: 'Check soil wetness before watering; add compost/Jeevamrut.', n: 'Upload 1 photo of soil near roots to confirm moisture.' },
-      hi: { d: 'पीलापन दिख रहा है — ज्यादा पानी या पोषक तत्व की कमी हो सकती है।', a: 'पानी देने से पहले मिट्टी जांचें; जैविक खाद/जीवामृत दें।', n: 'जड़ के पास की मिट्टी की 1 फोटो और डालें।' },
-      mr: { d: 'पाने पिवळी पडली आहेत — जास्त पाणी किंवा अन्नद्रव्यांची कमतरता.', a: 'पाणी देण्यापूर्वी माती तपासा; सेंद्रिय खत/जीवामृत वापरा.', n: 'मुळांजवळच्या मातीचा १ फोटो अपलोड करा.' }
-    },
-    waterlogged: {
-      en: { d: 'Excess water / drainage issue detected.', a: 'STOP irrigation immediately and open drainage channel.', n: 'Upload 1 photo of the plot slope to plan water exit.' },
-      hi: { d: 'खेत में जरूरत से ज्यादा पानी जमा है।', a: 'सिंचाई तुरंत रोकें और पानी निकालने की नाली खोलें।', n: 'खेत के ढलान की 1 फोटो और डालें।' },
-      mr: { d: 'शेतात जास्त पाणी साचले आहे.', a: 'सिंचन ताबडतोब थांबवा आणि निचऱ्याची व्यवस्था करा.', n: 'शेताच्या उताराचा १ फोटो अपलोड करा.' }
+    mr: {
+      welcome: 'नमस्कार! मी कृषिजल AI (Team Dev) आहे.\n\n🎤 माइक दाबून मराठी, हिंदी किंवा गावठी भाषेत बोला.\n📷 कॅमेरा दाबून माती किंवा पानाचा जवळून व उजेडात फोटो काढा.\n\nतुमचे पीक आणि क्षेत्र (एकर/गुंठा) सांगा किंवा फोटो पाठवा!',
+      ph: 'बोलून किंवा लिहून विचारा...',
+      chips: ['२ एकर सोयाबीन, माती कोरडी आहे', 'उन्हाळ्यात पाणी कसे वाचवावे?', 'कचऱ्यापासून स्वस्त खत कसे बनवावे?'],
+      watch: '▶ व्हिडिओ पहा', pending: 'लिंक लवकरच येईल', listen: '🔊 ऐका'
     }
   };
 
+  const SYSTEM_PROMPT = `You are KrishiJal AI, a friendly, practical farming & smart irrigation assistant built by Team Dev for Indian farmers (especially Vidarbha/Maharashtra).
+Rules:
+1. Understand English, Hindi, Marathi, and local gavathi/rural dialect naturally. Reply in the user's selected language or the language they spoke in, using simple, respectful, everyday words (no complex jargon).
+2. Always work with Indian land units (Acre, Guntha; 1 Acre = 40 Guntha).
+3. If the user sends a photo of soil/plant/leaf:
+   - Diagnose moisture/health clearly in 2-3 short lines.
+   - Give exact watering timing (early morning/evening) and a low-cost tip (mulching, compost, Jeevamrut, drip/alternate furrow).
+   - If the photo is blurry, dark, or missing angle, politely tell them exactly what 1 extra close-up photo to take next.
+4. If crop or plot size is missing, give immediate helpful advice AND ask 1 short follow-up question to personalize further.
+5. Keep replies short, structured with bullet points, and easy to listen to via voice.`;
+
   function setLang(l) {
     lang = l;
-    document.querySelectorAll('.lang-btn').forEach((b, i) => {
-      b.classList.toggle('active', ['en','hi','mr'][i] === l);
-    });
-    const t = T[l];
-    document.getElementById('t_title').textContent = t.title;
-    document.getElementById('t_sub').textContent = t.sub;
-    document.getElementById('t_badge').textContent = t.badge;
-    document.getElementById('t_calc_head').textContent = t.calcHead;
-    document.getElementById('t_crop_lbl').textContent = t.cropLbl;
-    document.getElementById('t_soil_lbl').textContent = t.soilLbl;
-    document.getElementById('t_area_lbl').textContent = t.areaLbl;
-    document.getElementById('t_weather_lbl').textContent = t.weatherLbl;
-    document.getElementById('t_calc_btn').textContent = t.calcBtn;
-    document.getElementById('t_photo_head').textContent = t.photoHead;
-    document.getElementById('t_upload_hint').textContent = t.uploadHint;
-    document.getElementById('t_cat_lbl').textContent = t.catLbl;
-    document.getElementById('t_analyze_btn').textContent = t.analyzeBtn;
-    document.getElementById('t_chat_head').textContent = t.chatHead;
-    document.getElementById('t_ask_btn').textContent = t.askBtn;
-    document.getElementById('chatInput').placeholder = t.chatPh;
-    document.getElementById('t_vid_head').textContent = t.vidHead;
-    document.getElementById('t_footer').textContent = t.footer;
+    document.querySelectorAll('.lang-btn').forEach((b, i) => b.classList.toggle('active', ['en','hi','mr'][i] === l));
+    document.getElementById('userInput').placeholder = UI[l].ph;
+    renderChips();
     renderVideos();
   }
 
+  function switchTab(t) {
+    document.getElementById('chatView').style.display = t === 'chat' ? 'flex' : 'none';
+    document.getElementById('videoView').style.display = t === 'vid' ? 'block' : 'none';
+    document.getElementById('tabChat').classList.toggle('active', t === 'chat');
+    document.getElementById('tabVid').classList.toggle('active', t === 'vid');
+  }
+
+  function renderChips() {
+    document.getElementById('quickBar').innerHTML = UI[lang].chips
+      .map(c => `<button class="chip" onclick="useChip('${c.replace(/'/g, "\\'")}')">${c}</button>`).join('');
+  }
+
+  function useChip(text) {
+    document.getElementById('userInput').value = text;
+    sendMessage();
+  }
+
   function renderVideos() {
-    const grid = document.getElementById('videoGrid');
-    const t = T[lang];
-    grid.innerHTML = VIDEOS.map(v => {
+    const u = UI[lang];
+    document.getElementById('videoGrid').innerHTML = VIDEOS.map(v => {
       const info = v[lang];
-      const linkHtml = v.url
-        ? `<a class="vid-link" href="${v.url}" target="_blank" rel="noopener">${t.vidWatch}</a>`
-        : `<span class="vid-link pending">${t.vidPending}</span>`;
-      return `<div class="video-card"><div><h3>${info.t}</h3><p>${info.s}</p></div>${linkHtml}</div>`;
+      const btn = v.url
+        ? `<a class="v-btn" href="${v.url}" target="_blank" rel="noopener">${u.watch}</a>`
+        : `<span class="v-btn pending">${u.pending}</span>`;
+      return `<div class="v-card"><div><div class="v-tag">TAG: ${v.tag}</div><h3>${info.t}</h3><p>${info.s}</p></div>${btn}</div>`;
     }).join('');
   }
 
-  function calculateIrrigation() {
-    const crop = document.getElementById('crop').value;
-    const soil = document.getElementById('soil').value;
-    const area = parseFloat(document.getElementById('area').value) || 1;
-    const weather = document.getElementById('weather').value;
-    const box = document.getElementById('calcResult');
-    const t = T[lang];
-
-    if (weather === 'rain') {
-      box.className = 'result-box alert';
-      box.style.display = 'block';
-      box.innerHTML = `<strong>${t.skipRain}</strong>`;
-      return;
+  function addMsg(role, text, imgUrl = null) {
+    const box = document.getElementById('messages');
+    const div = document.createElement('div');
+    div.className = `msg ${role}`;
+    if (imgUrl) {
+      const img = document.createElement('img');
+      img.src = imgUrl;
+      div.appendChild(img);
     }
-
-    const baseL = { soybean: 12000, cotton: 14000, wheat: 13500, vegetables: 10000 }[crop];
-    const soilF = { black: 0.9, loam: 1.0, sandy: 1.2 }[soil];
-    const weatherF = { normal: 1.0, hot: 1.15, heatwave: 1.3 }[weather];
-
-    const smartLitres = Math.round(baseL * soilF * weatherF * area);
-    const floodLitres = Math.round(smartLitres * 1.45);
-    const savedLitres = floodLitres - smartLitres;
-    const bestTime = weather === 'heatwave' ? '5:30 AM – 7:30 AM' : '6:00 AM – 8:30 AM';
-
-    box.className = 'result-box';
-    box.style.display = 'block';
-    box.innerHTML = `
-      <div class="result-grid">
-        <div class="stat"><small>${t.waterReq}</small><strong>${smartLitres.toLocaleString('en-IN')} L</strong></div>
-        <div class="stat"><small>${t.timeWin}</small><strong>${bestTime}</strong></div>
-        <div class="stat"><small>${t.saved}</small><strong>${savedLitres.toLocaleString('en-IN')} L</strong></div>
-        <div class="stat"><small>${t.costTip}</small><strong>Mulching (~₹500)</strong></div>
-      </div>`;
+    const p = document.createElement('div');
+    p.textContent = text;
+    div.appendChild(p);
+    if (role === 'ai') {
+      const sp = document.createElement('button');
+      sp.className = 'speak-btn';
+      sp.textContent = UI[lang].listen;
+      sp.onclick = () => speakText(text);
+      div.appendChild(sp);
+    }
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
   }
 
-  function handlePhoto(e) {
+  function speakText(text) {
+    if (!('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text.replace(/[*#•]/g, ''));
+    u.lang = lang === 'hi' ? 'hi-IN' : lang === 'mr' ? 'mr-IN' : 'en-IN';
+    window.speechSynthesis.speak(u);
+  }
+
+  function toggleVoice() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { alert('Voice input works best in Chrome browser.'); return; }
+    const btn = document.getElementById('micBtn');
+    if (recognition) { recognition.stop(); recognition = null; btn.classList.remove('listening'); return; }
+    recognition = new SR();
+    recognition.lang = lang === 'hi' ? 'hi-IN' : lang === 'mr' ? 'mr-IN' : 'en-IN';
+    btn.classList.add('listening');
+    recognition.onresult = (e) => {
+      document.getElementById('userInput').value = e.results[0][0].transcript;
+      btn.classList.remove('listening');
+      recognition = null;
+      sendMessage();
+    };
+    recognition.onerror = recognition.onend = () => { btn.classList.remove('listening'); recognition = null; };
+    recognition.start();
+  }
+
+  function onPhotoSelect(e) {
     const file = e.target.files[0];
     if (!file) return;
-    const img = document.getElementById('photoPreview');
-    img.src = URL.createObjectURL(file);
-    img.style.display = 'block';
-  }
-
-  function analyzePhoto() {
-    const cat = document.getElementById('photoCategory').value;
-    const item = PHOTO_KB[cat][lang];
-    const t = T[lang];
-    const box = document.getElementById('photoResult');
-    box.className = (cat === 'dry_soil' || cat === 'wilted' || cat === 'waterlogged') ? 'result-box alert' : 'result-box';
-    box.style.display = 'block';
-    box.innerHTML = `<p><strong>${item.d}</strong></p><p style="margin-top:6px;">✅ ${item.a}</p><p style="margin-top:6px;">📷 <strong>${t.nextPhoto}</strong> ${item.n}</p>`;
-  }
-
-  function askAssistant() {
-    const q = document.getElementById('chatInput').value.toLowerCase();
-    const box = document.getElementById('chatResult');
-    let ans = '';
-    if (q.includes('compost') || q.includes('khad') || q.includes('waste') || q.includes('खाद') || q.includes('खत')) {
-      ans = lang === 'hi' ? 'सूखे पत्ते और गीले कचरे की परत बनाकर नमी रखें — लगभग 45–60 दिन में जैविक खाद तैयार हो जाती है।'
-          : lang === 'mr' ? 'सुका पालापाचोळा आणि ओल्या कचऱ्याचे थर लावा — सुमारे ४५–६० दिवसांत सेंद्रिय खत तयार होते.'
-          : 'Layer dry leaves and kitchen/farm waste with light moisture — organic compost is typically ready in 45–60 days.';
-    } else if (q.includes('seed') || q.includes('beej') || q.includes('बीज') || q.includes('बियाण')) {
-      ans = lang === 'hi' ? 'हल्के नमक-पानी में बीज डालें: जो बीज डूब जाएं वे स्वस्थ हैं, तैरने वाले हटा दें।'
-          : lang === 'mr' ? 'मिठाच्या पाण्यात बियाणे टाका: बुडणारी बियाणे निरोगी आहेत, तरंगणारी काढून टाका.'
-          : 'Do a simple salt-water test: healthy seeds sink while weak/damaged seeds float.';
-    } else {
-      ans = lang === 'hi' ? 'गर्मी में सुबह 6 से 8 बजे के बीच सिंचाई करें और मिट्टी को सूखे पत्तों से ढकें ताकि नमी बची रहे।'
-          : lang === 'mr' ? 'उन्हाळ्यात सकाळी ६ ते ८ दरम्यान पाणी द्या आणि ओलावा टिकवण्यासाठी मल्चिंग करा.'
-          : 'Irrigate early morning (6–8 AM) during hot weather and use dry-leaf mulching to lock in soil moisture.';
-    }
-    box.className = 'result-box';
-    box.style.display = 'block';
-    box.innerHTML = `<p>💬 ${ans}</p>`;
-  }
-
-  function startVoice() {
-    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) { alert('Voice input not supported in this browser.'); return; }
-    const rec = new SR();
-    rec.lang = lang === 'hi' ? 'hi-IN' : lang === 'mr' ? 'mr-IN' : 'en-IN';
-    rec.onresult = (e) => {
-      document.getElementById('chatInput').value = e.results[0][0].transcript;
-      askAssistant();
+    pendingImageMime = file.type || 'image/jpeg';
+    pendingImageUrl = URL.createObjectURL(file);
+    const reader = new FileReader();
+    reader.onload = () => {
+      pendingImageBase64 = reader.result.split(',')[1];
+      document.getElementById('previewImg').src = pendingImageUrl;
+      document.getElementById('previewBar').style.display = 'flex';
     };
-    rec.start();
+    reader.readAsDataURL(file);
   }
 
+  function clearPhoto() {
+    pendingImageBase64 = null; pendingImageMime = null; pendingImageUrl = null;
+    document.getElementById('camInput').value = '';
+    document.getElementById('previewBar').style.display = 'none';
+  }
+
+  async function callGemini(promptText, imgB64, imgMime, key) {
+    const parts = [{ text: `${SYSTEM_PROMPT}\nPreferred language: ${lang}\nUser: ${promptText || 'Analyze this farm/soil/plant photo and guide me.'}` }];
+    if (imgB64) parts.push({ inline_data: { mime_type: imgMime, data: imgB64 } });
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts }] })
+    });
+    if (!res.ok) throw new Error('Gemini error');
+    const data = await res.json();
+    return data.candidates?.[0]?.content?.parts?.[0]?.text || null;
+  }
+
+  async function callGroq(promptText, key) {
+    const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${key}` },
+      body: JSON.stringify({
+        model: 'llama-3.3-70b-versatile',
+        messages: [
+          { role: 'system', content: `${SYSTEM_PROMPT}\nPreferred language: ${lang}` },
+          { role: 'user', content: promptText || 'Give smart irrigation advice.' }
+        ]
+      })
+    });
+    if (!res.ok) throw new Error('Groq error');
+    const data = await res.json();
+    return data.choices?.[0]?.message?.content || null;
+  }
+
+  function offlineFallback(text, hasImg) {
+    if (hasImg) {
+      return lang === 'hi'
+        ? '📷 फोटो मिल गई है (ऑफलाइन मोड):\n• सुबह 6–8 बजे हल्की सिंचाई करें और सूखे पत्तों की मल्चिंग लगाएं।\n• बेहतर जांच के लिए पौधे की जड़/पत्ती की 1 पास से (क्लोज-अप) फोटो और भेजें।'
+        : lang === 'mr'
+        ? '📷 फोटो मिळाला आहे (ऑफलाइन मोड):\n• सकाळी ६–८ दरम्यान हलके पाणी द्या आणि सुक्या पानांचे मल्चिंग करा.\n• अचूक तपासणीसाठी मुळांजवळचा १ क्लोज-अप फोटो पाठवा.'
+        : '📷 Photo received (Offline Mode):\n• Water lightly between 6–8 AM and apply dry-leaf mulching to lock moisture.\n• Tip: Send 1 close-up photo of the stem/soil base for a deeper check.';
+    }
+    return lang === 'hi'
+      ? '💧 स्मार्ट सिंचाई सलाह (ऑफलाइन मोड):\n• गर्मी में सुबह 6 से 8 बजे के बीच सिंचाई करें ताकि पानी भाप बनकर न उड़े।\n• मल्चिंग (सूखे पत्ते) से 30–40% पानी बचता है।\n• कृपया अपनी फसल और एकड़/गुंठा बताएं!'
+      : lang === 'mr'
+      ? '💧 स्मार्ट सिंचन सल्ला (ऑफलाइन मोड):\n• उन्हाळ्यात सकाळी ६ ते ८ दरम्यान पाणी द्या.\n• मल्चिंग (सुका पालापाचोळा) वापरून ३०–४०% पाणी वाचते.\n• कृपया तुमचे पीक आणि एकर/गुंठा सांगा!'
+      : '💧 Smart Irrigation Tip (Offline Mode):\n• Water early morning (6–8 AM) to cut evaporation loss.\n• Dry-leaf mulching saves 30–40% water at near-zero cost.\n• Tell me your crop & acres/guntha for exact litres!';
+  }
+
+  async function sendMessage() {
+    const input = document.getElementById('userInput');
+    const text = input.value.trim();
+    if (!text && !pendingImageBase64) return;
+
+    const imgB64 = pendingImageBase64, imgMime = pendingImageMime, imgUrl = pendingImageUrl;
+    addMsg('user', text || '📷 Photo', imgUrl);
+    input.value = '';
+    clearPhoto();
+
+    const gKey = localStorage.getItem('krishi_gemini_key') || '';
+    const groqKey = localStorage.getItem('krishi_groq_key') || '';
+    let reply = null;
+
+    try {
+      if (gKey) reply = await callGemini(text, imgB64, imgMime, gKey);
+    } catch (e) { console.warn('Gemini fallback:', e); }
+
+    if (!reply && groqKey) {
+      try {
+        const q = imgB64 ? `[Farmer uploaded a crop/soil photo] ${text}` : text;
+        reply = await callGroq(q, groqKey);
+      } catch (e) { console.warn('Groq fallback:', e); }
+    }
+
+    if (!reply) reply = offlineFallback(text, !!imgB64);
+    addMsg('ai', reply);
+  }
+
+  function openKeys() {
+    document.getElementById('geminiKeyInput').value = localStorage.getItem('krishi_gemini_key') || '';
+    document.getElementById('groqKeyInput').value = localStorage.getItem('krishi_groq_key') || '';
+    document.getElementById('keyModal').style.display = 'flex';
+  }
+  function closeKeys() { document.getElementById('keyModal').style.display = 'none'; }
+  function saveKeys() {
+    localStorage.setItem('krishi_gemini_key', document.getElementById('geminiKeyInput').value.trim());
+    let gk = document.getElementById('groqKeyInput').value.trim();
+    if (gk.startsWith('Gsk_')) gk = 'g' + gk.slice(1);
+    localStorage.setItem('krishi_groq_key', gk);
+    closeKeys();
+    alert('Keys saved safely in this browser!');
+  }
+
+  // Init
+  renderChips();
   renderVideos();
+  addMsg('ai', UI[lang].welcome);
 </script>
 </body>
 </html>
