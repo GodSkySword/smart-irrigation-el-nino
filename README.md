@@ -1,6 +1,6 @@
 # 🌾 KrishiJal AI — Smart Irrigation & Crop Advisory for Vidarbha Farmers
 
-**Team:** Team Dev | El-Niño Awareness Program Hackathon | TGPCET, Nagpur
+**Team:** Team Dev | El-Niño Awareness Program Hackathon (PS-1.1) | TGPCET, Nagpur
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Open%20App-2ea44f?style=for-the-badge)](https://smart-irrigation-el-nino.vercel.app)
 [![Built with HTML](https://img.shields.io/badge/Built%20with-HTML5-E34F26?logo=html5&logoColor=white)](https://developer.mozilla.org/en-US/docs/Web/HTML)
