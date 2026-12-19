@@ -253,6 +253,13 @@
     <input type="password" id="geminiKeyInput" placeholder="Paste Gemini Key..." autocomplete="off" />
     <label for="groqKeyInput">Groq API Key (Fast Backup — Chat)</label>
     <input type="password" id="groqKeyInput" placeholder="Paste gsk_... Key..." autocomplete="off" />
+    <label for="voicePreference">Voice Preference</label>
+    <div style="display:flex; align-items:center; gap:6px; margin-top:4px;">
+      <select id="voicePreference" aria-label="Voice Preference" style="min-width:0; flex:1; min-height:42px; padding:8px 10px; border:1px solid var(--border); border-radius:8px; background:#fff; color:var(--text); font-size:0.9rem;">
+        <option value="auto">Auto Best Indian Voice</option>
+      </select>
+      <button class="m-btn" id="testVoiceButton" type="button" aria-label="Test selected voice" style="min-height:42px; padding:8px 10px; background:var(--green); color:#fff;">🔊 Test</button>
+    </div>
     <div class="live-status" id="keyStatus" role="status" aria-live="polite"></div>
     <div class="modal-actions">
       <button class="m-btn" id="cancelKeysButton" type="button" style="background:#eee;">Cancel</button>
@@ -795,9 +802,55 @@ Required response format (every reply, including photo replies):
   }
 
   let speechVoices = [];
-  function refreshSpeechVoices() {
-    if ('speechSynthesis' in window) speechVoices = window.speechSynthesis.getVoices();
+  let speechPreference = 'auto';
+  function loadSpeechPreference() {
+    try {
+      speechPreference = localStorage.getItem('krishi_voice_pref') || 'auto';
+    } catch (error) {
+      console.warn('Voice preference storage is unavailable:', error);
+      speechPreference = 'auto';
+    }
   }
+
+  function populateVoicePreferenceOptions(preferredValue = null) {
+    const selector = $('voicePreference');
+    if (!selector) return;
+    const selected = preferredValue
+      ?? (selector.dataset.initialized === 'true' ? selector.value : speechPreference);
+    selector.replaceChildren();
+    const automatic = document.createElement('option');
+    automatic.value = 'auto';
+    automatic.textContent = 'Auto Best Indian Voice';
+    selector.appendChild(automatic);
+    const indianVoices = speechVoices
+      .filter((voice) => /^(?:hi|mr|en)-IN$/i.test(voice.lang))
+      .sort((a, b) => a.lang.localeCompare(b.lang) || a.name.localeCompare(b.name));
+    const addedNames = new Set();
+    indianVoices.forEach((voice) => {
+      if (addedNames.has(voice.name)) return;
+      addedNames.add(voice.name);
+      const option = document.createElement('option');
+      option.value = voice.name;
+      option.textContent = `${voice.name} (${voice.lang})`;
+      selector.appendChild(option);
+    });
+    if (selected !== 'auto' && !addedNames.has(selected)) {
+      const unavailable = document.createElement('option');
+      unavailable.value = selected;
+      unavailable.textContent = `${selected} (unavailable)`;
+      selector.appendChild(unavailable);
+    }
+    selector.value = selected || 'auto';
+    selector.dataset.initialized = 'true';
+  }
+
+  function refreshSpeechVoices() {
+    if ('speechSynthesis' in window) {
+      speechVoices = window.speechSynthesis.getVoices();
+      populateVoicePreferenceOptions();
+    }
+  }
+  loadSpeechPreference();
   if ('speechSynthesis' in window) {
     refreshSpeechVoices();
     window.speechSynthesis.onvoiceschanged = refreshSpeechVoices;
@@ -812,13 +865,38 @@ Required response format (every reply, including photo replies):
 
   function speechVoiceFor(locale) {
     const voices = speechVoices.length ? speechVoices : window.speechSynthesis.getVoices();
-    const preferred = (voiceList, names) => names
-      .map((name) => voiceList.find((voice) => voice.name.toLowerCase().includes(name)))
-      .find(Boolean);
+    const selector = $('voicePreference');
+    const preference = $('keyModal').style.display === 'flex' && selector
+      ? selector.value
+      : speechPreference;
+    if (preference && preference !== 'auto') {
+      const selectedVoice = voices.find((voice) => voice.name === preference);
+      if (selectedVoice) return selectedVoice;
+    }
     const byLocale = (tag) => voices.filter((voice) => voice.lang.toLowerCase() === tag.toLowerCase());
-    if (locale === 'mr-IN') return byLocale('mr-IN')[0] || preferred(byLocale('hi-IN'), ['google हिन्दी', 'google hindi', 'microsoft swara']) || byLocale('hi-IN')[0] || null;
-    if (locale === 'hi-IN') return preferred(byLocale('hi-IN'), ['google हिन्दी', 'google hindi', 'microsoft swara']) || byLocale('hi-IN')[0] || null;
-    return preferred(byLocale('en-IN'), ['google english (india)', 'microsoft neerja']) || byLocale('en-IN')[0] || null;
+    const rankedVoice = (voiceList, naturalNames, googleNames) => {
+      const includesAny = (voice, names) => names.some((name) => voice.name.toLowerCase().includes(name));
+      return voiceList.find((voice) => includesAny(voice, naturalNames))
+        || voiceList.find((voice) => /natural|online/i.test(voice.name))
+        || voiceList.find((voice) => includesAny(voice, googleNames))
+        || voiceList[0]
+        || null;
+    };
+    const hindiNames = ['microsoft swara online (natural)', 'microsoft madhur online (natural)'];
+    const hindiGoogle = ['google हिन्दी', 'google hindi'];
+    if (locale === 'mr-IN') {
+      const marathiVoices = byLocale('mr-IN');
+      if (marathiVoices.length) {
+        return rankedVoice(marathiVoices,
+          ['microsoft aarohi online (natural)', 'microsoft manohar online (natural)'],
+          ['google मराठी', 'google marathi']);
+      }
+      return rankedVoice(byLocale('hi-IN'), hindiNames, hindiGoogle);
+    }
+    if (locale === 'hi-IN') return rankedVoice(byLocale('hi-IN'), hindiNames, hindiGoogle);
+    return rankedVoice(byLocale('en-IN'),
+      ['microsoft neerja online (natural)', 'microsoft prabhat online (natural)'],
+      ['google english (india)', 'google english']);
   }
 
   function stripMarkdown(text) {
@@ -870,9 +948,9 @@ Required response format (every reply, including photo replies):
       const utterance = new SpeechSynthesisUtterance(stripMarkdown(text));
       const locale = speechLocaleFor(text);
       utterance.voice = speechVoiceFor(locale);
-      utterance.lang = locale;
-      utterance.rate = 0.95;
-      utterance.pitch = 1.0;
+      utterance.lang = utterance.voice?.lang || locale;
+      utterance.rate = 0.96;
+      utterance.pitch = 1.02;
       const speech = { utterance, button, status };
       activeSpeech = speech;
       button.textContent = UI[lang].stop;
@@ -897,6 +975,37 @@ Required response format (every reply, including photo replies):
       console.warn('Speech playback unavailable:', error);
       stopSpeaking();
       $('liveStatus').textContent = STATUS_TEXT[lang].speechError;
+    }
+  }
+
+  function testSpeechVoice() {
+    if (!('speechSynthesis' in window) || typeof window.SpeechSynthesisUtterance !== 'function') {
+      $('keyStatus').textContent = STATUS_TEXT[lang].speechUnsupported;
+      return;
+    }
+    const locale = { en: 'en-IN', hi: 'hi-IN', mr: 'mr-IN' }[lang];
+    const voice = speechVoiceFor(locale);
+    const voiceLocale = voice?.lang || locale;
+    const testText = voiceLocale.toLowerCase().startsWith('hi')
+      ? 'नमस्ते, आपकी आवाज़ की जांच।'
+      : voiceLocale.toLowerCase().startsWith('mr')
+      ? 'नमस्कार, आपल्या आवाजाची चाचणी आहे.'
+      : 'Hello, this is a voice test.';
+    stopSpeaking();
+    try {
+      const utterance = new SpeechSynthesisUtterance(testText);
+      utterance.voice = voice;
+      utterance.lang = voiceLocale;
+      utterance.rate = 0.96;
+      utterance.pitch = 1.02;
+      utterance.onerror = () => {
+        $('keyStatus').textContent = STATUS_TEXT[lang].speechError;
+      };
+      $('keyStatus').textContent = '';
+      window.speechSynthesis.speak(utterance);
+    } catch (error) {
+      console.warn('Voice test playback unavailable:', error);
+      $('keyStatus').textContent = STATUS_TEXT[lang].speechError;
     }
   }
 
@@ -1366,6 +1475,8 @@ Required response format (every reply, including photo replies):
     try {
       $('geminiKeyInput').value = localStorage.getItem('krishi_gemini_key') || '';
       $('groqKeyInput').value = localStorage.getItem('krishi_groq_key') || '';
+      speechPreference = localStorage.getItem('krishi_voice_pref') || 'auto';
+      populateVoicePreferenceOptions(speechPreference);
       $('keyStatus').textContent = '';
     } catch (error) {
       $('keyStatus').textContent = STATUS_TEXT[lang].keysUnavailable;
@@ -1384,6 +1495,8 @@ Required response format (every reply, including photo replies):
     try {
       localStorage.setItem('krishi_gemini_key', $('geminiKeyInput').value.trim());
       localStorage.setItem('krishi_groq_key', gk);
+      speechPreference = $('voicePreference').value || 'auto';
+      localStorage.setItem('krishi_voice_pref', speechPreference);
       closeKeys();
     } catch (error) {
       console.error('Could not save API keys to browser storage:', error);
@@ -1412,12 +1525,16 @@ Required response format (every reply, including photo replies):
   });
   $('cancelKeysButton').addEventListener('click', closeKeys);
   $('saveKeysButton').addEventListener('click', saveKeys);
+  $('testVoiceButton').addEventListener('click', testSpeechVoice);
+  $('voicePreference').addEventListener('change', () => {
+    $('keyStatus').textContent = '';
+  });
   $('keyModal').addEventListener('click', (event) => {
     if (event.target === $('keyModal')) closeKeys();
   });
   $('keyModal').addEventListener('keydown', (event) => {
     if (event.key !== 'Tab') return;
-    const focusable = [...$('keyModal').querySelectorAll('input, button')].filter((element) => !element.disabled);
+    const focusable = [...$('keyModal').querySelectorAll('input, select, button')].filter((element) => !element.disabled);
     const first = focusable[0];
     const last = focusable[focusable.length - 1];
     if (event.shiftKey && document.activeElement === first) {
