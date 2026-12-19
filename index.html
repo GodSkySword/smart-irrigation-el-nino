@@ -831,8 +831,11 @@ Required response format (every reply, including photo replies):
       .replace(/^\s{0,3}#{1,6}\s*/gm, '')
       .replace(/^\s*(?:[-*•◦▪▫‣⁃]|\d+[.)])\s+/gm, '')
       .replace(/[*#_~`>]/g, '')
-      .replace(/\p{Extended_Pictographic}|\uFE0F|\u200D/gu, '')
+      .replace(/[#*0-9]\uFE0F?\u20E3/g, '')
+      .replace(/[\p{Extended_Pictographic}\p{Regional_Indicator}\p{Emoji_Modifier}\uFE0F\u200D\u20E3]/gu, '')
+      .replace(/([.!?।])\s*\r?\n+/g, '$1 ')
       .replace(/\r?\n/g, '. ')
+      .replace(/(?:\.\s*){2,}/g, '. ')
       .replace(/\s+([,.!?;:।])/g, '$1')
       .replace(/\s+/g, ' ')
       .trim();
@@ -1144,10 +1147,10 @@ Required response format (every reply, including photo replies):
 
   function detectReplyLanguage(text, fallback = lang) {
     if (/[\u0900-\u097f]/.test(text)) {
-      return /(?:आहे|आणि|तुम्ही|तुमचा|तुमची|करा|पाणी|पीक|शेत|कृपया|नाही|माती|आहेत)/.test(text) ? 'mr' : 'hi';
+      return /(?:आहे|आणि|तुम्ही|तुमचा|तुमची|करा|पाणी|पीक|शेत|कृपया|नाही|माती|आहेत|शेती|पिक|मला|खूप)/.test(text) ? 'mr' : 'hi';
     }
-    if (/\b(?:aahe|ahe|aani|ani|tumhi|tumcha|tumchi|sheti|pik|mala|kay|nahi)\b/i.test(text)) return 'mr-Latin';
-    if (/\b(?:hai|hain|ka|ke|ki|mein|kya|fasal|paani|mitti|kheti|karu|batao)\b/i.test(text)) return 'hi-Latin';
+    if (/\b(?:aahe|ahe|aani|ani|tumhi|tumcha|tumchi|sheti|pik|mala|kay|nahi)\b/i.test(text)) return 'mr';
+    if (/\b(?:hai|hain|ka|ke|ki|mein|kya|fasal|paani|mitti|kheti|karu|batao)\b/i.test(text)) return 'hi';
     if (/\b(?:the|is|how|what|when|need|water|irrigation|my|crop|soil|please|can|should|of|for)\b/i.test(text)) return 'en';
     return fallback;
   }
