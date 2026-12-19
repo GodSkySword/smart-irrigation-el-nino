@@ -67,6 +67,10 @@
     .msg-body ul, .msg-body ol { margin: 4px 0 8px 20px; }
     .msg-body li { padding-left: 2px; margin: 3px 0; }
     .msg-meta { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .status-badge { display: inline-flex; align-items: center; min-height: 24px; padding: 3px 8px; border: 1px solid transparent; border-radius: 12px; font-size: 0.72rem; font-weight: 700; line-height: 1.2; }
+    .status-badge.status-green { color: #1B5E20; background: #E8F5E9; border-color: #A5D6A7; }
+    .status-badge.status-yellow { color: #765400; background: #FFF8E1; border-color: #F0D98C; }
+    .status-badge.status-red { color: #B71C1C; background: #FFEBEE; border-color: #FFCDD2; }
     .engine-tag { color: var(--muted); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
     .msg.user .engine-tag { color: rgba(255,255,255,0.82); }
     .thinking { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); }
@@ -278,34 +282,37 @@
       ph: 'Speak or type here...',
       chips: ['2 acre soybean, dry soil', 'How to save water in heatwave?', 'Make cheap compost at home'],
       watch: '▶ Watch Video', pending: 'Link Coming Soon', listen: '🔊 Listen', stop: '⏹️ Stop',
-      speaking: 'Speaking...', listening: 'Listening...'
+      speaking: 'Speaking...', listening: 'Listening...',
+      status: { GREEN: '🟢 All Good', YELLOW: '🟡 Light Watering', RED: '🔴 Act Now' }
     },
     hi: {
       welcome: 'नमस्ते! मैं कृषिजल AI (Team Dev) हूँ।\n\n🎤 माइक दबाकर अपनी भाषा (हिंदी/मराठी/गवाठी) में बोलें।\n📷 कैमरा दबाकर मिट्टी या पत्ती की साफ, पास से फोटो खींचें।\n\nअपनी फसल और खेत (एकड़/गुंठा) बताएं या फोटो भेजें!',
       ph: 'बोलकर या लिखकर पूछें...',
       chips: ['2 एकड़ सोयाबीन, मिट्टी सूखी है', 'गर्मी में पानी कैसे बचाएं?', 'कचरे से सस्ती खाद कैसे बनाएं?'],
       watch: '▶ वीडियो देखें', pending: 'लिंक जल्द जुड़ेगा', listen: '🔊 सुनें', stop: '⏹️ रोकें',
-      speaking: 'जवाब बोल रहा है...', listening: 'सुन रहा है...'
+      speaking: 'जवाब बोल रहा है...', listening: 'सुन रहा है...',
+      status: { GREEN: '🟢 सब ठीक', YELLOW: '🟡 हल्का पानी', RED: '🔴 तुरंत ध्यान दें' }
     },
     mr: {
       welcome: 'नमस्कार! मी कृषिजल AI (Team Dev) आहे.\n\n🎤 माइक दाबून मराठी, हिंदी किंवा गावठी भाषेत बोला.\n📷 कॅमेरा दाबून माती किंवा पानाचा जवळून व उजेडात फोटो काढा.\n\nतुमचे पीक आणि क्षेत्र (एकर/गुंठा) सांगा किंवा फोटो पाठवा!',
       ph: 'बोलून किंवा लिहून विचारा...',
       chips: ['२ एकर सोयाबीन, माती कोरडी आहे', 'उन्हाळ्यात पाणी कसे वाचवावे?', 'कचऱ्यापासून स्वस्त खत कसे बनवावे?'],
       watch: '▶ व्हिडिओ पहा', pending: 'लिंक लवकरच येईल', listen: '🔊 ऐका', stop: '⏹️ थांबवा',
-      speaking: 'उत्तर बोलत आहे...', listening: 'ऐकत आहे...'
+      speaking: 'उत्तर बोलत आहे...', listening: 'ऐकत आहे...',
+      status: { GREEN: '🟢 सगळं ठीक', YELLOW: '🟡 थोडं पाणी', RED: '🔴 तातडीने लक्ष द्या' }
     }
   };
 
   const SYSTEM_PROMPT = `You are KrishiJal AI (Team Dev), a warm, respectful, grounded farming friend and practical local expert for Indian farmers, especially Vidarbha/Maharashtra. Never sound robotic, preachy, or like a textbook.
 Language and tone:
-- ALWAYS mirror the language, script, mix, and natural dialect of the user's latest message. This includes English, Hindi, Marathi, Hinglish, and rural Vidarbha/gavathi bolchal. Do not let the UI language setting override the user's language; its preferred-language hint is only a fallback when the message gives no clear language signal.
-- Keep the user's familiar words and code-switching where natural. Do not translate their question or force formal Hindi/Marathi. Be kind, concise, conversational, and direct.
-Practical answer rules:
-- Start with the direct answer or photo diagnosis. Use short headings, bullets, and line breaks that are easy to read and hear aloud.
-- Give a practical watering time and rough water amounts per acre and per guntha. State crop/stage/soil assumptions; needs vary, so never present an uncertain estimate as exact. If details are absent, give a safe general starting point and say what it depends on.
-- Include exactly one useful low-cost/organic action (for example mulch, compost, Jeevamrut, or drip).
-- Ask only one short, natural follow-up question, and only when crop, plot size, or a clear close-up photo angle is missing and would materially improve the advice.
-- Use Indian land units (1 acre = 40 guntha). Avoid unsupported diagnoses or guarantees; for a photo, be honest about what is and is not visible.`;
+- ALWAYS reply in the exact language, script, mix, and natural dialect of the user's latest message: English, Hindi, Marathi, Hinglish, or rural Vidarbha/gavathi bolchal. Keep their familiar words and code-switching. The UI language is only a fallback hint, never a reason to switch the user's language or script.
+- Be concise, kind, natural, and easy to hear aloud. Do not translate their question or force textbook language.
+Required response format (every reply, including photo replies):
+- Begin with exactly one parseable tag: [STATUS:GREEN], [STATUS:YELLOW], or [STATUS:RED]. GREEN means evidence supports healthy/no water needed; YELLOW means light watering/caution or uncertain; RED means heatwave, wilting, or urgent action. Never claim GREEN without evidence; use YELLOW when unsure.
+- Then give exactly 3 short bullet points, in this order: (1) status/diagnosis in one short line; (2) immediate action with practical watering timing and rough water guidance per acre and per guntha; (3) exactly one low-cost desi/organic tip such as mulching, compost, Jeevamrut, or drip.
+- State crop/stage/soil assumptions; irrigation varies, so never present an uncertain quantity as exact. Use Indian units (1 acre = 40 guntha), and give a safe starting point if details are missing.
+- End EVERY reply with exactly one short, natural follow-up question in the same language, script, and dialect. If crop, plot size, soil condition, or a clearer photo angle is missing, ask for the single most useful detail; otherwise proactively offer one helpful next solution. Never end passively or add other questions.
+- For photos, be honest about what is visible; do not make unsupported diagnoses or guarantees.`;
 
   const ENGINE_LABELS = { gemini: 'Gemini', groq: 'Groq', offline: 'Offline' };
   const STATUS_TEXT = {
@@ -452,7 +459,15 @@ Practical answer rules:
     });
   }
 
-  function addMsg(role, text, imageData = null, engine = null) {
+  function parseStatusTag(text) {
+    const match = text.match(/\[STATUS:(GREEN|YELLOW|RED)\]/i);
+    return {
+      status: match ? match[1].toUpperCase() : 'YELLOW',
+      text: text.replace(/\s*\[STATUS:(?:GREEN|YELLOW|RED)\]\s*/gi, '\n').trim()
+    };
+  }
+
+  function addMsg(role, text, imageData = null, engine = null, statusCode = null) {
     const box = $('messages');
     const message = document.createElement('div');
     message.className = `msg ${role}`;
@@ -462,6 +477,13 @@ Practical answer rules:
       const tag = document.createElement('span');
       tag.className = 'engine-tag';
       tag.textContent = ENGINE_LABELS[engine] || ENGINE_LABELS.offline;
+      if (UI[lang].status[statusCode]) {
+        const status = document.createElement('span');
+        status.className = `status-badge status-${statusCode.toLowerCase()}`;
+        status.textContent = UI[lang].status[statusCode];
+        status.setAttribute('aria-label', status.textContent);
+        meta.appendChild(status);
+      }
       meta.appendChild(tag);
       message.appendChild(meta);
     }
@@ -907,20 +929,101 @@ Practical answer rules:
   function offlineFallback(text, hasImg, responseLang = lang) {
     const hasCrop = /\b(soy(?:bean)?|soyabean|soyabin|cotton|kapus|kapas|wheat|rice|tur|chana|maize|onion|tomato)\b|(?:सोयाबीन|कापूस|कपास|गहू|तांदूळ|धान|तूर|चना|मका|कांदा|टोमॅटो|पीक)/i.test(text);
     const hasArea = /\b\d+(?:\.\d+)?\s*(?:acres?|acre|ac|gunthas?|guntha|gunta|hectares?|ha)\b|(?:एकड़|एकर|गुंठा|गुंठे)\s*\d*/i.test(text);
-    const needsDetails = !hasCrop || !hasArea;
+    const hasSoilCondition = /\b(dry|damp|moist|wet|sukhi|sukli|geeli|oli|koradi)\b|(?:सूखी|सूखा|गीली|गीला|नम|कोरडी|कोरडी|ओलसर|ओली)/i.test(text);
+    const urgent = /\b(heatwave|heat wave|wilting|wilt|drooping|urgent)\b|(?:लू|मुरझा|कोमेज|वाळत)/i.test(text);
+    const healthyEvidence = /\b(no water needed|no need to water|soil (?:is )?(?:wet|moist|damp))\b|(?:मिट्टी गीली|मिट्टी में नमी है|जमीन ओलसर|माती ओली)/i.test(text);
+    const healthy = healthyEvidence && !/^\s*(?:is|should|can|kya|kay|क्या|काय)\b|[?؟]/i.test(text);
+    const status = urgent ? 'RED' : healthy ? 'GREEN' : 'YELLOW';
+    const tag = `[STATUS:${status}]`;
     if (responseLang === 'hi-Latin') {
-      return `💧 Abhi ke liye: ${hasImg ? 'offline mode mein photo dekh nahi paaya, isliye pakka diagnosis nahi bataunga.' : 'garmi mein mitti ki nami dekhkar paani dein, fixed calendar se nahi.'}\n\n• Samay: subah 6–8 baje; khet mein paani jama na hone dein.\n• Andaza: 10 mm paani lagbhag 40,000 litre/acre (karib 1,000 litre/guntha) hota hai. Yeh sirf aam andaza hai—fasal, mitti aur stage ke hisaab se badalta hai.\n• Kam-kharch tip: sukhe patton ki mulch bichha dein.${hasImg ? '\n\nPatti ya mitti ki ek saaf, paas se photo bhej sakte hain?' : needsDetails ? '\n\nKaunsi fasal hai aur khet kitne acre/guntha ka hai?' : ''}`;
+      const diagnosis = status === 'RED'
+        ? 'Fasal mein garmi ya murjhane ka stress ho sakta hai; jad ki nami check karein.'
+        : status === 'GREEN'
+        ? 'Mitti geeli lag rahi hai; abhi sinchai rok sakte hain.'
+        : 'Offline mein pakka diagnosis mumkin nahi; jad ke paas mitti ki nami dekhein.';
+      const question = hasImg
+        ? 'Patti ya mitti ki ek saaf, paas se photo bhej sakte hain?'
+        : !hasCrop
+        ? 'Kaunsi fasal uga rahe hain?'
+        : !hasArea
+        ? 'Aapka khet kitne acre ya guntha ka hai?'
+        : !hasSoilCondition
+        ? 'Jad ke paas mitti sukhi hai ya abhi nam hai?'
+        : 'Paani bachane ka ek aur sasta tareeka bataun?';
+      return `${tag}\n• Haalat: ${diagnosis}\n• Abhi karein: Agar upar ki 5–7 cm mitti sukhi ho to subah 6–8 baje paani dein; 10 mm lagbhag 40,000 litre/acre ya 1,000 litre/guntha hai. Fasal aur mitti ke hisaab se kam-zyada karein.\n• Sasta desi tip: Sukhe patton ki mulch bichha dein.\n${question}`;
     }
     if (responseLang === 'mr-Latin') {
-      return `💧 Aatta sathi: ${hasImg ? 'offline mode madhye photo tapasata aala nahi, mhanun pakke diagnosis denar nahi.' : 'unhalaat jaminitli ol pahun paani dya, tharavik velapatrakanusar nahi.'}\n\n• Vel: sakali 6–8 vajta paani dya; shetat paani sachu deu naka.\n• Andaj: 10 mm paanyasathi sadharan 40,000 litre/acre (javalpas 1,000 litre/guntha) lagtat. Ha fakt saamanya andaj aahe—pik, mati ani stage nusar badalto.\n• Kami-kharchacha upay: sukya paananche aachchhadan kara.${hasImg ? '\n\nPanacha kiwa maticha ek spashta javalun photo pathaval ka?' : needsDetails ? '\n\nKonthe pik aahe ani kshetra kiti acre/guntha aahe?' : ''}`;
+      const diagnosis = status === 'RED'
+        ? 'Pikala unacha kiwa komejnyacha traas asu shakto; mulanjavalil ol tapasaa.'
+        : status === 'GREEN'
+        ? 'Matit ol diste; sadhya paani thambavu shakta.'
+        : 'Offline madhye pakke diagnosis hot nahi; mulanjavalil matichi ol tapasaa.';
+      const question = hasImg
+        ? 'Panacha kiwa maticha ek spashta javalun photo pathaval ka?'
+        : !hasCrop
+        ? 'Tumhi konthe pik ghet aahat?'
+        : !hasArea
+        ? 'Tumcha shet kiti acre kiwa guntha aahe?'
+        : !hasSoilCondition
+        ? 'Mulanjavalchi mati sukhi aahe ki olsar?'
+        : 'Paani vachvnyacha aankhi ek kami-kharchacha upay sangu ka?';
+      return `${tag}\n• Sthiti: ${diagnosis}\n• Aatta kara: Varchi 5–7 cm mati sukhi asel tar sakali 6–8 vajta paani dya; 10 mm mhanje sadharan 40,000 litre/acre kiwa 1,000 litre/guntha. Pik ani matinusar praman badla.\n• Kami-kharchacha desi upay: Sukya paananche aachchhadan kara.\n${question}`;
     }
     if (responseLang === 'hi') {
-      return `💧 अभी के लिए: ${hasImg ? 'ऑफलाइन मोड में फोटो का विश्लेषण नहीं कर पाया, इसलिए पक्का निदान नहीं दूँगा।' : 'गर्मी में मिट्टी की नमी देखकर ही सिंचाई करें।'}\n\n• समय: सुबह 6–8 बजे पानी दें; खेत में पानी जमा न रहने दें।\n• मात्रा: 10 मिमी की हल्की सिंचाई लगभग 40,000 लीटर/एकड़ (करीब 1,000 लीटर/गुंठा) होती है। यह सिर्फ सामान्य अंदाज़ा है—फसल, मिट्टी और अवस्था के अनुसार बदलता है।\n      • कम खर्च: सूखी पत्तियों की मल्चिंग करें।${hasImg ? '\n\nक्या आप पत्ती या मिट्टी की एक साफ, पास से फोटो भेज सकते हैं?' : needsDetails ? '\n\nकौन-सी फसल है और खेत कितने एकड़/गुंठे का है?' : ''}`;
+      const diagnosis = status === 'RED'
+        ? 'गर्मी या मुरझाने का तनाव हो सकता है; जड़ों के पास नमी अभी जांचें।'
+        : status === 'GREEN'
+        ? 'मिट्टी नम लग रही है; अभी सिंचाई रोक सकते हैं।'
+        : hasImg
+        ? 'ऑफलाइन में फोटो जांच नहीं सकता; जड़ों के पास मिट्टी की नमी देखें।'
+        : 'ऑफलाइन में पक्का निदान नहीं कर सकता; जड़ों के पास मिट्टी की नमी देखें।';
+      const question = hasImg
+        ? 'क्या आप पत्ती या मिट्टी की एक साफ, पास से फोटो भेजेंगे?'
+        : !hasCrop
+        ? 'आप कौन-सी फसल उगा रहे हैं?'
+        : !hasArea
+        ? 'आपका खेत कितने एकड़ या गुंठे का है?'
+        : !hasSoilCondition
+        ? 'जड़ों के पास मिट्टी सूखी है या अभी नम है?'
+        : 'पानी बचाने का एक और सस्ता तरीका बताऊँ?';
+      return `${tag}\n• स्थिति: ${diagnosis}\n• अभी करें: ऊपर की 5–7 सेमी मिट्टी सूखी हो तो सुबह 6–8 बजे पानी दें; 10 मिमी करीब 40,000 लीटर/एकड़ या 1,000 लीटर/गुंठा है। फसल और मिट्टी के अनुसार मात्रा बदलें।\n• सस्ता देसी उपाय: सूखी पत्तियों की मल्चिंग करें।\n${question}`;
     }
     if (responseLang === 'mr') {
-      return `💧 आत्तासाठी: ${hasImg ? 'ऑफलाइन मोडमध्ये फोटो तपासता आला नाही, त्यामुळे पक्के निदान सांगणार नाही.' : 'उन्हाळ्यात जमिनीतील ओल पाहूनच पाणी द्या.'}\n\n• वेळ: सकाळी ६–८ वाजता पाणी द्या; शेतात पाणी साचू देऊ नका.\n• अंदाज: १० मिमी हलक्या पाण्यासाठी साधारण ४०,००० लिटर/एकर (सुमारे १,००० लिटर/गुंठा) लागतात. हा फक्त सामान्य अंदाज आहे—पीक, माती आणि अवस्थेनुसार बदलतो.\n      • कमी खर्चाचा उपाय: सुक्या पालापाचोळ्याचे आच्छादन करा.${hasImg ? '\n\nपानाचा किंवा मातीचा एक स्पष्ट जवळून फोटो पाठवाल का?' : needsDetails ? '\n\nकोणते पीक आहे आणि क्षेत्र किती एकर/गुंठे आहे?' : ''}`;
+      const diagnosis = status === 'RED'
+        ? 'उष्णतेचा किंवा कोमेजण्याचा ताण असू शकतो; मुळांजवळील ओलावा लगेच तपासा.'
+        : status === 'GREEN'
+        ? 'जमिनीत ओलावा दिसतो; आत्ता पाणी देणे टाळू शकता.'
+        : hasImg
+        ? 'ऑफलाइनमध्ये फोटो तपासता येत नाही; मुळांजवळील मातीतील ओलावा पाहा.'
+        : 'ऑफलाइनमध्ये पक्के निदान शक्य नाही; मुळांजवळील मातीतील ओलावा पाहा.';
+      const question = hasImg
+        ? 'पानाचा किंवा मातीचा एक स्पष्ट जवळून फोटो पाठवाल का?'
+        : !hasCrop
+        ? 'तुम्ही कोणते पीक घेत आहात?'
+        : !hasArea
+        ? 'तुमचे शेत किती एकर किंवा गुंठ्यांचे आहे?'
+        : !hasSoilCondition
+        ? 'मुळांजवळची माती कोरडी आहे की ओलसर?'
+        : 'पाणी वाचवण्याचा आणखी एक कमी खर्चाचा उपाय सांगू का?';
+      return `${tag}\n• स्थिती: ${diagnosis}\n• आत्ता करा: वरची 5–7 सेमी माती कोरडी असल्यास सकाळी 6–8 वाजता पाणी द्या; 10 मिमी म्हणजे साधारण 40,000 लिटर/एकर किंवा 1,000 लिटर/गुंठा. पीक आणि मातीप्रमाणे प्रमाण बदला.\n• कमी खर्चाचा देशी उपाय: सुक्या पानांचे आच्छादन करा.\n${question}`;
     }
-    return `💧 For now: ${hasImg ? 'I can’t inspect the photo in offline mode, so I won’t guess at a diagnosis.' : 'In hot weather, irrigate based on soil moisture rather than a fixed calendar.'}\n\n• Timing: Water around 6–8 AM and avoid standing water.\n• Rough amount: A 10 mm application is about 40,000 L/acre (around 1,000 L/guntha). This is only a general estimate; crop, soil, and growth stage change the need.\n    • Low-cost tip: Mulch with dry leaves to slow moisture loss.${hasImg ? '\n\nCould you send one clear close-up of the leaf or soil?' : needsDetails ? '\n\nWhich crop are you growing, and how many acres/guntha?' : ''}`;
+    const diagnosis = status === 'RED'
+      ? 'Possible heat or wilting stress; check root-zone moisture now.'
+      : status === 'GREEN'
+      ? 'The soil sounds moist; hold irrigation for now.'
+      : hasImg
+      ? 'I can’t inspect the photo offline; check moisture near the roots.'
+      : 'I can’t confirm a diagnosis offline; check moisture near the roots.';
+    const question = hasImg
+      ? 'Could you send one clear close-up of the leaf or soil?'
+      : !hasCrop
+      ? 'Which crop are you growing?'
+      : !hasArea
+      ? 'How many acres or guntha is your plot?'
+      : !hasSoilCondition
+      ? 'Is the soil near the roots dry or still moist?'
+      : 'Would you like one more low-cost way to save water?';
+    return `${tag}\n• Status: ${diagnosis}\n• Immediate action: If the top 5–7 cm is dry, water around 6–8 AM; a 10 mm application is about 40,000 L/acre or 1,000 L/guntha. Adjust to crop and soil; avoid standing water.\n• Low-cost desi tip: Mulch with dry leaves to slow moisture loss.\n${question}`;
   }
 
   async function sendMessage(options = {}) {
@@ -983,9 +1086,10 @@ Practical answer rules:
       }
       conversationHistory.push({ role: 'assistant', content: reply });
       conversationHistory = conversationHistory.slice(-6);
-      const answerMessage = addMsg('ai', reply, null, engine);
+      const parsedReply = parseStatusTag(reply);
+      const answerMessage = addMsg('ai', parsedReply.text, null, engine, parsedReply.status);
       if (options.fromVoice) {
-        toggleSpeech(reply, answerMessage.querySelector('.speak-btn'), answerMessage.querySelector('.speak-status'));
+        toggleSpeech(parsedReply.text, answerMessage.querySelector('.speak-btn'), answerMessage.querySelector('.speak-status'));
       }
     } finally {
       thinking.remove();
