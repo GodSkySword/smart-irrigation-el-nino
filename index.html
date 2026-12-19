@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#1B5E20" />
+  <link rel="icon" href="data:," />
   <title>KrishiJal AI — Team Dev</title>
   <style>
     :root {
@@ -60,6 +61,11 @@
     .msg.ai { background: #fff; border: 1px solid var(--border); align-self: flex-start; border-bottom-left-radius: 4px; }
     .msg.user { background: var(--green); color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
     .msg img { max-width: 220px; border-radius: 8px; display: block; margin-bottom: 6px; }
+    .msg-body { white-space: normal; overflow-wrap: anywhere; }
+    .msg-body p { margin: 0 0 8px; }
+    .msg-body p:last-child { margin-bottom: 0; }
+    .msg-body ul, .msg-body ol { margin: 4px 0 8px 20px; }
+    .msg-body li { padding-left: 2px; margin: 3px 0; }
     .msg-meta { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
     .engine-tag { color: var(--muted); font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
     .msg.user .engine-tag { color: rgba(255,255,255,0.82); }
@@ -67,8 +73,9 @@
     .thinking::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--orange); animation: pulse 1s infinite; }
     .speak-btn {
       margin-top: 6px; background: var(--green-soft); color: var(--green); border: 1px solid var(--border);
-      min-height: 40px; margin-right: 4px; padding: 7px 12px; border-radius: 14px; font-size: 0.78rem; font-weight: 600; cursor: pointer; display: inline-block;
+      min-height: 44px; margin-right: 8px; padding: 8px 12px; border-radius: 14px; font-size: 0.8rem; font-weight: 600; cursor: pointer; display: inline-block;
     }
+    .speak-status { color: var(--muted); font-size: 0.76rem; }
 
     /* Quick Prompts */
     .quick-bar {
@@ -227,6 +234,9 @@
   let pendingImageMime = null;
   let pendingImageUrl = null;
   let recognition = null;
+  let voiceHadResult = false;
+  let conversationHistory = [];
+  let activeSpeech = null;
 
   // --- 5 TAGGED VIDEO SLOTS (GitHub AI can update `url` using these exact TAGs) ---
   const VIDEOS = [
@@ -264,48 +274,53 @@
 
   const UI = {
     en: {
-      welcome: 'Namaste! I am KrishiJal AI (Team Dev).\n\n🎤 Tap Mic and speak in English, Hindi, or Marathi.\n📷 Tap Camera to click a Soil or Leaf photo (keep it close and well-lit).\n\nTell me your crop & plot size (acre/guntha), or send a photo!',
+      welcome: 'Namaste! I am KrishiJal AI (Team Dev).\n\n🎤 Tap Mic and speak naturally in English, Hindi, Marathi, or Hinglish.\n📷 Tap Camera to click a soil or leaf photo (keep it close and well-lit).\n\nTell me your crop & plot size (acre/guntha), or send a photo!',
       ph: 'Speak or type here...',
       chips: ['2 acre soybean, dry soil', 'How to save water in heatwave?', 'Make cheap compost at home'],
-      watch: '▶ Watch Video', pending: 'Link Coming Soon', listen: '🔊 Listen'
+      watch: '▶ Watch Video', pending: 'Link Coming Soon', listen: '🔊 Listen', stop: '⏹️ Stop',
+      speaking: 'Speaking...', listening: 'Listening...'
     },
     hi: {
       welcome: 'नमस्ते! मैं कृषिजल AI (Team Dev) हूँ।\n\n🎤 माइक दबाकर अपनी भाषा (हिंदी/मराठी/गवाठी) में बोलें।\n📷 कैमरा दबाकर मिट्टी या पत्ती की साफ, पास से फोटो खींचें।\n\nअपनी फसल और खेत (एकड़/गुंठा) बताएं या फोटो भेजें!',
       ph: 'बोलकर या लिखकर पूछें...',
       chips: ['2 एकड़ सोयाबीन, मिट्टी सूखी है', 'गर्मी में पानी कैसे बचाएं?', 'कचरे से सस्ती खाद कैसे बनाएं?'],
-      watch: '▶ वीडियो देखें', pending: 'लिंक जल्द जुड़ेगा', listen: '🔊 सुनें'
+      watch: '▶ वीडियो देखें', pending: 'लिंक जल्द जुड़ेगा', listen: '🔊 सुनें', stop: '⏹️ रोकें',
+      speaking: 'जवाब बोल रहा है...', listening: 'सुन रहा है...'
     },
     mr: {
       welcome: 'नमस्कार! मी कृषिजल AI (Team Dev) आहे.\n\n🎤 माइक दाबून मराठी, हिंदी किंवा गावठी भाषेत बोला.\n📷 कॅमेरा दाबून माती किंवा पानाचा जवळून व उजेडात फोटो काढा.\n\nतुमचे पीक आणि क्षेत्र (एकर/गुंठा) सांगा किंवा फोटो पाठवा!',
       ph: 'बोलून किंवा लिहून विचारा...',
       chips: ['२ एकर सोयाबीन, माती कोरडी आहे', 'उन्हाळ्यात पाणी कसे वाचवावे?', 'कचऱ्यापासून स्वस्त खत कसे बनवावे?'],
-      watch: '▶ व्हिडिओ पहा', pending: 'लिंक लवकरच येईल', listen: '🔊 ऐका'
+      watch: '▶ व्हिडिओ पहा', pending: 'लिंक लवकरच येईल', listen: '🔊 ऐका', stop: '⏹️ थांबवा',
+      speaking: 'उत्तर बोलत आहे...', listening: 'ऐकत आहे...'
     }
   };
 
-  const SYSTEM_PROMPT = `You are KrishiJal AI, a friendly, practical farming & smart irrigation assistant built by Team Dev for Indian farmers (especially Vidarbha/Maharashtra).
-Rules:
-1. Understand English, Hindi, Marathi, and local gavathi/rural dialect naturally. Reply in the user's selected language or the language they spoke in, using simple, respectful, everyday words (no complex jargon).
-2. Always work with Indian land units (Acre, Guntha; 1 Acre = 40 Guntha).
-3. If the user sends a photo of soil/plant/leaf:
-   - Diagnose moisture/health clearly in 2-3 short lines.
-   - Give exact watering timing (early morning/evening) and a low-cost tip (mulching, compost, Jeevamrut, drip/alternate furrow).
-   - If the photo is blurry, dark, or missing angle, politely tell them exactly what 1 extra close-up photo to take next.
-4. If crop or plot size is missing, give immediate helpful advice AND ask 1 short follow-up question to personalize further.
-5. Keep replies short, structured with bullet points, and easy to listen to via voice.`;
+  const SYSTEM_PROMPT = `You are KrishiJal AI (Team Dev), a warm, respectful, grounded farming friend and practical local expert for Indian farmers, especially Vidarbha/Maharashtra. Never sound robotic, preachy, or like a textbook.
+Language and tone:
+- ALWAYS mirror the language, script, mix, and natural dialect of the user's latest message. This includes English, Hindi, Marathi, Hinglish, and rural Vidarbha/gavathi bolchal. Do not let the UI language setting override the user's language; its preferred-language hint is only a fallback when the message gives no clear language signal.
+- Keep the user's familiar words and code-switching where natural. Do not translate their question or force formal Hindi/Marathi. Be kind, concise, conversational, and direct.
+Practical answer rules:
+- Start with the direct answer or photo diagnosis. Use short headings, bullets, and line breaks that are easy to read and hear aloud.
+- Give a practical watering time and rough water amounts per acre and per guntha. State crop/stage/soil assumptions; needs vary, so never present an uncertain estimate as exact. If details are absent, give a safe general starting point and say what it depends on.
+- Include exactly one useful low-cost/organic action (for example mulch, compost, Jeevamrut, or drip).
+- Ask only one short, natural follow-up question, and only when crop, plot size, or a clear close-up photo angle is missing and would materially improve the advice.
+- Use Indian land units (1 acre = 40 guntha). Avoid unsupported diagnoses or guarantees; for a photo, be honest about what is and is not visible.`;
 
   const ENGINE_LABELS = { gemini: 'Gemini', groq: 'Groq', offline: 'Offline' };
   const STATUS_TEXT = {
     en: {
       thinking: 'Thinking...', voiceUnsupported: 'Voice input is not supported in this browser. You can type your question.',
+      listening: 'Listening...',
       voicePermission: 'Microphone access was blocked. Allow microphone access in browser settings and try again.',
       voiceNoMic: 'No microphone was found. Check the microphone and try again.',
       voiceNoSpeech: 'No speech was heard. Please try again or type your question.',
       voiceError: 'Voice input could not start. Please try again or type your question.',
       speechUnsupported: 'Voice playback is not supported in this browser.',
+      speechError: 'Audio playback could not start. Tap Listen to try again.',
       photoType: 'Choose a JPEG, PNG, WebP, or HEIC photo.',
-      photoSize: 'This photo is too large. Choose one smaller than 10 MB.',
       photoRead: 'The photo could not be opened. Please choose it again.',
+      photoDecode: 'This photo format could not be opened by the browser. Please choose a JPEG, PNG, or WebP photo.',
       photoPreparing: 'Preparing photo...',
       photoPreview: 'Photo selected. This browser cannot preview it, but you can still send it.',
       keysUnavailable: 'Browser storage is unavailable. Your API keys cannot be saved here.',
@@ -313,14 +328,16 @@ Rules:
     },
     hi: {
       thinking: 'सोच रहा है...', voiceUnsupported: 'इस ब्राउज़र में आवाज़ से सवाल नहीं पूछ सकते। कृपया लिखें।',
+      listening: 'सुन रहा है...',
       voicePermission: 'माइक की अनुमति नहीं मिली। ब्राउज़र सेटिंग में अनुमति देकर फिर कोशिश करें।',
       voiceNoMic: 'माइक नहीं मिला। माइक जांचकर फिर कोशिश करें।',
       voiceNoSpeech: 'आवाज़ सुनाई नहीं दी। फिर कोशिश करें या सवाल लिखें।',
       voiceError: 'आवाज़ से सवाल शुरू नहीं हो सका। फिर कोशिश करें या सवाल लिखें।',
       speechUnsupported: 'इस ब्राउज़र में जवाब सुनने की सुविधा उपलब्ध नहीं है।',
+      speechError: 'जवाब की आवाज़ शुरू नहीं हुई। फिर से सुनने के लिए बटन दबाएं।',
       photoType: 'JPEG, PNG, WebP या HEIC फोटो चुनें।',
-      photoSize: 'फोटो बहुत बड़ी है। 10 MB से छोटी फोटो चुनें।',
       photoRead: 'फोटो खुल नहीं सकी। कृपया फिर से चुनें।',
+      photoDecode: 'ब्राउज़र यह फोटो प्रारूप नहीं खोल सका। कृपया JPEG, PNG या WebP फोटो चुनें।',
       photoPreparing: 'फोटो तैयार हो रही है...',
       photoPreview: 'फोटो चुनी गई है। ब्राउज़र इसका पूर्वावलोकन नहीं दिखा पा रहा, फिर भी भेज सकते हैं।',
       keysUnavailable: 'ब्राउज़र स्टोरेज उपलब्ध नहीं है। API key यहां सेव नहीं हो सकती।',
@@ -328,14 +345,16 @@ Rules:
     },
     mr: {
       thinking: 'विचार करत आहे...', voiceUnsupported: 'या ब्राउझरमध्ये आवाजाने प्रश्न विचारता येत नाही. कृपया टाइप करा.',
+      listening: 'ऐकत आहे...',
       voicePermission: 'माइकची परवानगी मिळाली नाही. ब्राउझर सेटिंगमध्ये परवानगी देऊन पुन्हा प्रयत्न करा.',
       voiceNoMic: 'माइक सापडला नाही. माइक तपासून पुन्हा प्रयत्न करा.',
       voiceNoSpeech: 'आवाज ऐकू आला नाही. पुन्हा प्रयत्न करा किंवा प्रश्न टाइप करा.',
       voiceError: 'आवाजाने प्रश्न सुरू झाला नाही. पुन्हा प्रयत्न करा किंवा प्रश्न टाइप करा.',
       speechUnsupported: 'या ब्राउझरमध्ये उत्तर ऐकण्याची सुविधा उपलब्ध नाही.',
+      speechError: 'उत्तराचा आवाज सुरू झाला नाही. पुन्हा ऐकण्यासाठी बटण दाबा.',
       photoType: 'JPEG, PNG, WebP किंवा HEIC फोटो निवडा.',
-      photoSize: 'फोटो खूप मोठा आहे. 10 MB पेक्षा लहान फोटो निवडा.',
       photoRead: 'फोटो उघडता आला नाही. कृपया पुन्हा निवडा.',
+      photoDecode: 'ब्राउझर हा फोटो प्रकार उघडू शकला नाही. कृपया JPEG, PNG किंवा WebP फोटो निवडा.',
       photoPreparing: 'फोटो तयार होत आहे...',
       photoPreview: 'फोटो निवडला आहे. ब्राउझर पूर्वदृश्य दाखवू शकत नाही, तरीही पाठवू शकता.',
       keysUnavailable: 'ब्राउझर स्टोरेज उपलब्ध नाही. API key येथे जतन करता येत नाही.',
@@ -343,7 +362,11 @@ Rules:
     }
   };
   const $ = (id) => document.getElementById(id);
-  const speechLang = () => ({ en: 'en-IN', hi: 'hi-IN', mr: 'mr-IN' }[lang]);
+  function recognitionLocale() {
+    const preferred = (navigator.languages || [navigator.language]).find((locale) => /^(en|hi|mr)(-|$)/i.test(locale)) || 'en-IN';
+    const language = preferred.split('-')[0].toLowerCase();
+    return { en: 'en-IN', hi: 'hi-IN', mr: 'mr-IN' }[language];
+  }
   let photoReadId = 0;
   let isPhotoLoading = false;
   let isSending = false;
@@ -361,7 +384,7 @@ Rules:
     });
     $('userInput').placeholder = UI[lang].ph;
     $('liveStatus').textContent = isPhotoLoading ? STATUS_TEXT[lang].photoPreparing : '';
-    window.speechSynthesis?.cancel();
+    stopSpeaking();
     renderChips();
     renderVideos();
   }
@@ -450,7 +473,9 @@ Rules:
       message.appendChild(image);
     }
     const body = document.createElement('div');
-    body.textContent = text;
+    body.className = 'msg-body';
+    if (role === 'ai') renderFormattedText(body, text);
+    else body.textContent = text;
     message.appendChild(body);
     if (role === 'ai') {
       const speak = document.createElement('button');
@@ -458,11 +483,15 @@ Rules:
       speak.type = 'button';
       speak.textContent = UI[lang].listen;
       speak.setAttribute('aria-label', UI[lang].listen);
-      speak.addEventListener('click', () => speakText(text));
-      message.appendChild(speak);
+      speak.setAttribute('aria-pressed', 'false');
+      const speechStatus = document.createElement('span');
+      speechStatus.className = 'speak-status';
+      speechStatus.setAttribute('aria-live', 'polite');
+      speak.addEventListener('click', () => toggleSpeech(text, speak, speechStatus));
+      message.append(speak, speechStatus);
     }
     box.appendChild(message);
-    box.scrollTop = box.scrollHeight;
+    scrollMessages();
     return message;
   }
 
@@ -472,25 +501,151 @@ Rules:
     message.textContent = STATUS_TEXT[lang].thinking;
     message.setAttribute('role', 'status');
     $('messages').appendChild(message);
-    $('messages').scrollTop = $('messages').scrollHeight;
+    scrollMessages();
     return message;
   }
 
-  function speakText(text) {
+  function scrollMessages() {
+    const box = $('messages');
+    box.scrollTo({ top: box.scrollHeight, behavior: 'smooth' });
+  }
+
+  function renderInline(parent, text) {
+    const bold = /\*\*(.+?)\*\*/g;
+    let cursor = 0;
+    let match;
+    while ((match = bold.exec(text))) {
+      parent.appendChild(document.createTextNode(text.slice(cursor, match.index)));
+      const strong = document.createElement('strong');
+      strong.textContent = match[1];
+      parent.appendChild(strong);
+      cursor = match.index + match[0].length;
+    }
+    parent.appendChild(document.createTextNode(text.slice(cursor)));
+  }
+
+  function renderFormattedText(container, text) {
+    let list = null;
+    let listType = '';
+    const lines = text.replace(/\r\n?/g, '\n').split('\n');
+    const closeList = () => {
+      list = null;
+      listType = '';
+    };
+    lines.forEach((line) => {
+      const trimmed = line.trim();
+      if (!trimmed) {
+        closeList();
+        return;
+      }
+      const bullet = trimmed.match(/^(?:[-*•])\s+(.+)$/);
+      const numbered = trimmed.match(/^\d+[.)]\s+(.+)$/);
+      if (bullet || numbered) {
+        const type = bullet ? 'ul' : 'ol';
+        if (!list || listType !== type) {
+          list = document.createElement(type);
+          listType = type;
+          container.appendChild(list);
+        }
+        const item = document.createElement('li');
+        renderInline(item, (bullet || numbered)[1]);
+        list.appendChild(item);
+        return;
+      }
+      closeList();
+      const heading = trimmed.match(/^#{1,3}\s+(.+)$/);
+      const paragraph = document.createElement('p');
+      if (heading) {
+        const strong = document.createElement('strong');
+        strong.textContent = heading[1].replace(/\*\*(.+?)\*\*/g, '$1');
+        paragraph.appendChild(strong);
+      } else {
+        renderInline(paragraph, trimmed);
+      }
+      container.appendChild(paragraph);
+    });
+  }
+
+  function speechLocaleFor(text) {
+    const devanagari = /[\u0900-\u097f]/.test(text);
+    if (devanagari) {
+      return /(?:आहे|आणि|तुम्ही|तुमचा|तुमची|करा|पाणी|पीक|शेत|कृपया|नाही|माती|आहेत)/.test(text)
+        ? 'mr-IN' : 'hi-IN';
+    }
+    if (/\b(?:aahe|ahe|aani|ani|tumhi|tumcha|tumchi|sheti|pik|mala|kay|nahi)\b/i.test(text)) return 'mr-IN';
+    if (/\b(?:hai|hain|paani|fasal|mitti|kheti|kya|kaise|batao|karu)\b/i.test(text)) return 'hi-IN';
+    return 'en-IN';
+  }
+
+  function stripMarkdown(text) {
+    return text
+      .replace(/```[\s\S]*?```/g, (block) => block.replace(/```[^\n]*\n?|```/g, ''))
+      .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1')
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+      .replace(/^\s{0,3}#{1,6}\s*/gm, '')
+      .replace(/^\s*(?:[-*•]|\d+[.)])\s+/gm, '')
+      .replace(/(\*\*|__|\*|_|~~|`)/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function resetSpeechControls(speech) {
+    if (!speech) return;
+    speech.button.textContent = UI[lang].listen;
+    speech.button.setAttribute('aria-label', UI[lang].listen);
+    speech.button.setAttribute('aria-pressed', 'false');
+    speech.status.textContent = '';
+  }
+
+  function stopSpeaking() {
+    const previous = activeSpeech;
+    activeSpeech = null;
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    resetSpeechControls(previous);
+  }
+
+  function toggleSpeech(text, button, status) {
     if (!('speechSynthesis' in window) || typeof window.SpeechSynthesisUtterance !== 'function') {
       $('liveStatus').textContent = STATUS_TEXT[lang].speechUnsupported;
       return;
     }
+    if (activeSpeech?.button === button) {
+      stopSpeaking();
+      return;
+    }
+    stopSpeaking();
     try {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text.replace(/[*#•]/g, ''));
-      utterance.lang = speechLang();
-      utterance.onerror = () => { $('liveStatus').textContent = STATUS_TEXT[lang].voiceError; };
+      const utterance = new SpeechSynthesisUtterance(stripMarkdown(text));
+      const locale = speechLocaleFor(text);
+      const voices = window.speechSynthesis.getVoices();
+      utterance.voice = voices.find((voice) => voice.lang.toLowerCase() === locale.toLowerCase())
+        || voices.find((voice) => voice.lang.toLowerCase().startsWith(locale.slice(0, 2).toLowerCase()))
+        || null;
+      utterance.lang = locale;
+      const speech = { utterance, button, status };
+      activeSpeech = speech;
+      button.textContent = UI[lang].stop;
+      button.setAttribute('aria-label', UI[lang].stop);
+      button.setAttribute('aria-pressed', 'true');
+      status.textContent = UI[lang].speaking;
+      utterance.onend = () => {
+        if (activeSpeech === speech) {
+          activeSpeech = null;
+          resetSpeechControls(speech);
+        }
+      };
+      utterance.onerror = () => {
+        if (activeSpeech === speech) {
+          activeSpeech = null;
+          resetSpeechControls(speech);
+          $('liveStatus').textContent = STATUS_TEXT[lang].speechError;
+        }
+      };
       window.speechSynthesis.speak(utterance);
-      $('liveStatus').textContent = '';
     } catch (error) {
       console.warn('Speech playback unavailable:', error);
-      $('liveStatus').textContent = STATUS_TEXT[lang].speechUnsupported;
+      stopSpeaking();
+      $('liveStatus').textContent = STATUS_TEXT[lang].speechError;
     }
   }
 
@@ -505,6 +660,7 @@ Rules:
     if (!recognition) return;
     const activeRecognition = recognition;
     finishVoice(activeRecognition);
+    $('liveStatus').textContent = '';
     try {
       activeRecognition.stop();
     } catch (error) {
@@ -525,16 +681,17 @@ Rules:
     try {
       const instance = new Recognition();
       recognition = instance;
-      instance.lang = speechLang();
+      instance.lang = recognitionLocale();
       instance.interimResults = false;
       instance.maxAlternatives = 1;
       instance.onresult = (event) => {
         const transcript = event.results?.[0]?.[0]?.transcript;
+        voiceHadResult = true;
         finishVoice(instance);
         if (transcript) {
           $('userInput').value = transcript;
-          sendMessage();
-        }
+          sendMessage({ fromVoice: true });
+        } else $('liveStatus').textContent = STATUS_TEXT[lang].voiceNoSpeech;
       };
       instance.onerror = (event) => {
         const errors = {
@@ -546,8 +703,17 @@ Rules:
         $('liveStatus').textContent = STATUS_TEXT[lang][errors[event.error] || 'voiceError'];
         finishVoice(instance);
       };
-      instance.onend = () => finishVoice(instance);
-      $('liveStatus').textContent = '';
+      instance.onstart = () => {
+        if (recognition === instance) $('liveStatus').textContent = STATUS_TEXT[lang].listening;
+      };
+      voiceHadResult = false;
+      instance.onend = () => {
+        if (recognition === instance && !voiceHadResult) {
+          $('liveStatus').textContent = STATUS_TEXT[lang].voiceNoSpeech;
+        }
+        finishVoice(instance);
+      };
+      $('liveStatus').textContent = STATUS_TEXT[lang].listening;
       $('micBtn').classList.add('listening');
       $('micBtn').setAttribute('aria-pressed', 'true');
       instance.start();
@@ -578,18 +744,67 @@ Rules:
     else $('sendButton').removeAttribute('aria-busy');
   }
 
+  async function decodeImage(file) {
+    let image;
+    let closeImage = () => {};
+    if (typeof createImageBitmap === 'function') {
+      try {
+        image = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      } catch (error) {
+        try {
+          image = await createImageBitmap(file);
+        } catch {
+          throw error;
+        }
+      }
+      closeImage = () => image.close();
+    } else {
+      const sourceUrl = URL.createObjectURL(file);
+      try {
+        image = await new Promise((resolve, reject) => {
+          const element = new Image();
+          element.onload = () => resolve(element);
+          element.onerror = () => reject(new Error('Image decode failed'));
+          element.src = sourceUrl;
+        });
+      } finally {
+        URL.revokeObjectURL(sourceUrl);
+      }
+    }
+
+    try {
+      const scale = Math.min(1, 1024 / Math.max(image.width, image.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Canvas is unavailable');
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise((resolve, reject) => {
+        canvas.toBlob((result) => result ? resolve(result) : reject(new Error('Image compression failed')), 'image/jpeg', 0.82);
+      });
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('Compressed photo read failed'));
+        reader.readAsDataURL(blob);
+      });
+      if (typeof dataUrl !== 'string' || !dataUrl.includes(',')) throw new Error('Compressed photo data was invalid');
+      return { blob, dataUrl };
+    } finally {
+      closeImage();
+    }
+  }
+
   async function onPhotoSelect(event) {
     const file = event.target.files?.[0];
     if (!file) return;
     clearPhoto();
     const readId = ++photoReadId;
-    if (!['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'].includes(file.type)) {
+    const supportedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
+    const hasSupportedExtension = /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name);
+    if ((file.type && !supportedTypes.includes(file.type.toLowerCase()) && !hasSupportedExtension) || (!file.type && !hasSupportedExtension)) {
       $('liveStatus').textContent = STATUS_TEXT[lang].photoType;
-      $('camInput').value = '';
-      return;
-    }
-    if (file.size > 10 * 1024 * 1024) {
-      $('liveStatus').textContent = STATUS_TEXT[lang].photoSize;
       $('camInput').value = '';
       return;
     }
@@ -597,25 +812,20 @@ Rules:
     $('liveStatus').textContent = STATUS_TEXT[lang].photoPreparing;
     updateSendButton();
     try {
-      const dataUrl = await new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result);
-        reader.onerror = () => reject(new Error('Photo read failed'));
-        reader.readAsDataURL(file);
-      });
-      if (readId !== photoReadId || typeof dataUrl !== 'string') return;
-      const separator = dataUrl.indexOf(',');
-      if (separator < 0) throw new Error('Photo data was invalid');
-      pendingImageBase64 = dataUrl.slice(separator + 1);
-      pendingImageMime = file.type;
-      pendingImageUrl = URL.createObjectURL(file);
+      const compressed = await decodeImage(file);
+      if (readId !== photoReadId) return;
+      pendingImageBase64 = compressed.dataUrl.slice(compressed.dataUrl.indexOf(',') + 1);
+      pendingImageMime = 'image/jpeg';
+      pendingImageUrl = URL.createObjectURL(compressed.blob);
       $('previewImg').src = pendingImageUrl;
       $('previewBar').style.display = 'flex';
       $('liveStatus').textContent = '';
     } catch (error) {
       if (readId === photoReadId) {
         console.warn('Could not read selected photo:', error);
-        $('liveStatus').textContent = STATUS_TEXT[lang].photoRead;
+        $('liveStatus').textContent = ['image/heic', 'image/heif'].includes(file.type.toLowerCase())
+          || /\.(heic|heif)$/i.test(file.name)
+          ? STATUS_TEXT[lang].photoDecode : STATUS_TEXT[lang].photoRead;
         $('camInput').value = '';
       }
     } finally {
@@ -626,18 +836,24 @@ Rules:
     }
   }
 
-  async function callGemini(promptText, imageBase64, imageMime, key, requestLang) {
-    const parts = [{
-      text: `${SYSTEM_PROMPT}\nPreferred language: ${requestLang}\nUser: ${promptText || 'Analyze this farm/soil/plant photo and guide me.'}`
-    }];
+  async function callGemini(promptText, imageBase64, imageMime, key, requestLang, history) {
+    const parts = [{ text: promptText || 'Analyze this farm/soil/plant photo and guide me.' }];
     if (imageBase64) parts.push({ inline_data: { mime_type: imageMime, data: imageBase64 } });
+    const contents = history.map((message) => ({
+      role: message.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: message.content }]
+    }));
+    contents.push({ role: 'user', parts });
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 30000);
     try {
       const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ parts }] }),
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: `${SYSTEM_PROMPT}\nFallback language hint from UI: ${requestLang}. Use it only if the latest user message has no clear language signal.` }] },
+          contents
+        }),
         signal: controller.signal
       });
       if (!response.ok) throw new Error(`Gemini request failed (${response.status})`);
@@ -649,7 +865,7 @@ Rules:
     }
   }
 
-  async function callGroq(promptText, key, hasImage, requestLang) {
+  async function callGroq(promptText, key, hasImage, requestLang, history) {
     const imageNote = hasImage
       ? ' A photo was uploaded, but this backup model cannot view images. Be clear that you did not inspect it and give only general text advice.'
       : '';
@@ -663,7 +879,8 @@ Rules:
         body: JSON.stringify({
           model: 'llama-3.3-70b-versatile',
           messages: [
-            { role: 'system', content: `${SYSTEM_PROMPT}\nPreferred language: ${requestLang}` },
+            { role: 'system', content: `${SYSTEM_PROMPT}\nFallback language hint from UI: ${requestLang}. Use it only if the latest user message has no clear language signal.` },
+            ...history.map((message) => ({ role: message.role, content: message.content })),
             { role: 'user', content: userMessage }
           ]
         }),
@@ -677,22 +894,36 @@ Rules:
     }
   }
 
-  function offlineFallback(text, hasImg, responseLang = lang) {
-    if (hasImg) {
-      return responseLang === 'hi'
-        ? '📷 फोटो मिल गई है (ऑफलाइन मोड):\n• सुबह 6–8 बजे हल्की सिंचाई करें और सूखे पत्तों की मल्चिंग लगाएं।\n• बेहतर जांच के लिए पौधे की जड़/पत्ती की 1 पास से (क्लोज-अप) फोटो और भेजें।'
-        : responseLang === 'mr'
-        ? '📷 फोटो मिळाला आहे (ऑफलाइन मोड):\n• सकाळी ६–८ दरम्यान हलके पाणी द्या आणि सुक्या पानांचे मल्चिंग करा.\n• अचूक तपासणीसाठी मुळांजवळचा १ क्लोज-अप फोटो पाठवा.'
-        : '📷 Photo received (Offline Mode):\n• Water lightly between 6–8 AM and apply dry-leaf mulching to lock moisture.\n• Tip: Send 1 close-up photo of the stem/soil base for a deeper check.';
+  function detectReplyLanguage(text, fallback = lang) {
+    if (/[\u0900-\u097f]/.test(text)) {
+      return /(?:आहे|आणि|तुम्ही|तुमचा|तुमची|करा|पाणी|पीक|शेत|कृपया|नाही|माती|आहेत)/.test(text) ? 'mr' : 'hi';
     }
-    return responseLang === 'hi'
-      ? '💧 स्मार्ट सिंचाई सलाह (ऑफलाइन मोड):\n• गर्मी में सुबह 6 से 8 बजे के बीच सिंचाई करें ताकि पानी भाप बनकर न उड़े।\n• मल्चिंग (सूखे पत्ते) से 30–40% पानी बचता है।\n• कृपया अपनी फसल और एकड़/गुंठा बताएं!'
-      : responseLang === 'mr'
-      ? '💧 स्मार्ट सिंचन सल्ला (ऑफलाइन मोड):\n• उन्हाळ्यात सकाळी ६ ते ८ दरम्यान पाणी द्या.\n• मल्चिंग (सुका पालापाचोळा) वापरून ३०–४०% पाणी वाचते.\n• कृपया तुमचे पीक आणि एकर/गुंठा सांगा!'
-      : '💧 Smart Irrigation Tip (Offline Mode):\n• Water early morning (6–8 AM) to cut evaporation loss.\n• Dry-leaf mulching saves 30–40% water at near-zero cost.\n• Tell me your crop & acres/guntha for exact litres!';
+    if (/\b(?:aahe|ahe|aani|ani|tumhi|tumcha|tumchi|sheti|pik|mala|kay|nahi)\b/i.test(text)) return 'mr-Latin';
+    if (/\b(?:hai|hain|ka|ke|ki|mein|kya|fasal|paani|mitti|kheti|karu|batao)\b/i.test(text)) return 'hi-Latin';
+    if (/\b(?:the|is|how|what|when|need|water|irrigation|my|crop|soil|please|can|should|of|for)\b/i.test(text)) return 'en';
+    return fallback;
   }
 
-  async function sendMessage() {
+  function offlineFallback(text, hasImg, responseLang = lang) {
+    const hasCrop = /\b(soy(?:bean)?|soyabean|soyabin|cotton|kapus|kapas|wheat|rice|tur|chana|maize|onion|tomato)\b|(?:सोयाबीन|कापूस|कपास|गहू|तांदूळ|धान|तूर|चना|मका|कांदा|टोमॅटो|पीक)/i.test(text);
+    const hasArea = /\b\d+(?:\.\d+)?\s*(?:acres?|acre|ac|gunthas?|guntha|gunta|hectares?|ha)\b|(?:एकड़|एकर|गुंठा|गुंठे)\s*\d*/i.test(text);
+    const needsDetails = !hasCrop || !hasArea;
+    if (responseLang === 'hi-Latin') {
+      return `💧 Abhi ke liye: ${hasImg ? 'offline mode mein photo dekh nahi paaya, isliye pakka diagnosis nahi bataunga.' : 'garmi mein mitti ki nami dekhkar paani dein, fixed calendar se nahi.'}\n\n• Samay: subah 6–8 baje; khet mein paani jama na hone dein.\n• Andaza: 10 mm paani lagbhag 40,000 litre/acre (karib 1,000 litre/guntha) hota hai. Yeh sirf aam andaza hai—fasal, mitti aur stage ke hisaab se badalta hai.\n• Kam-kharch tip: sukhe patton ki mulch bichha dein.${hasImg ? '\n\nPatti ya mitti ki ek saaf, paas se photo bhej sakte hain?' : needsDetails ? '\n\nKaunsi fasal hai aur khet kitne acre/guntha ka hai?' : ''}`;
+    }
+    if (responseLang === 'mr-Latin') {
+      return `💧 Aatta sathi: ${hasImg ? 'offline mode madhye photo tapasata aala nahi, mhanun pakke diagnosis denar nahi.' : 'unhalaat jaminitli ol pahun paani dya, tharavik velapatrakanusar nahi.'}\n\n• Vel: sakali 6–8 vajta paani dya; shetat paani sachu deu naka.\n• Andaj: 10 mm paanyasathi sadharan 40,000 litre/acre (javalpas 1,000 litre/guntha) lagtat. Ha fakt saamanya andaj aahe—pik, mati ani stage nusar badalto.\n• Kami-kharchacha upay: sukya paananche aachchhadan kara.${hasImg ? '\n\nPanacha kiwa maticha ek spashta javalun photo pathaval ka?' : needsDetails ? '\n\nKonthe pik aahe ani kshetra kiti acre/guntha aahe?' : ''}`;
+    }
+    if (responseLang === 'hi') {
+      return `💧 अभी के लिए: ${hasImg ? 'ऑफलाइन मोड में फोटो का विश्लेषण नहीं कर पाया, इसलिए पक्का निदान नहीं दूँगा।' : 'गर्मी में मिट्टी की नमी देखकर ही सिंचाई करें।'}\n\n• समय: सुबह 6–8 बजे पानी दें; खेत में पानी जमा न रहने दें।\n• मात्रा: 10 मिमी की हल्की सिंचाई लगभग 40,000 लीटर/एकड़ (करीब 1,000 लीटर/गुंठा) होती है। यह सिर्फ सामान्य अंदाज़ा है—फसल, मिट्टी और अवस्था के अनुसार बदलता है।\n      • कम खर्च: सूखी पत्तियों की मल्चिंग करें।${hasImg ? '\n\nक्या आप पत्ती या मिट्टी की एक साफ, पास से फोटो भेज सकते हैं?' : needsDetails ? '\n\nकौन-सी फसल है और खेत कितने एकड़/गुंठे का है?' : ''}`;
+    }
+    if (responseLang === 'mr') {
+      return `💧 आत्तासाठी: ${hasImg ? 'ऑफलाइन मोडमध्ये फोटो तपासता आला नाही, त्यामुळे पक्के निदान सांगणार नाही.' : 'उन्हाळ्यात जमिनीतील ओल पाहूनच पाणी द्या.'}\n\n• वेळ: सकाळी ६–८ वाजता पाणी द्या; शेतात पाणी साचू देऊ नका.\n• अंदाज: १० मिमी हलक्या पाण्यासाठी साधारण ४०,००० लिटर/एकर (सुमारे १,००० लिटर/गुंठा) लागतात. हा फक्त सामान्य अंदाज आहे—पीक, माती आणि अवस्थेनुसार बदलतो.\n      • कमी खर्चाचा उपाय: सुक्या पालापाचोळ्याचे आच्छादन करा.${hasImg ? '\n\nपानाचा किंवा मातीचा एक स्पष्ट जवळून फोटो पाठवाल का?' : needsDetails ? '\n\nकोणते पीक आहे आणि क्षेत्र किती एकर/गुंठे आहे?' : ''}`;
+    }
+    return `💧 For now: ${hasImg ? 'I can’t inspect the photo in offline mode, so I won’t guess at a diagnosis.' : 'In hot weather, irrigate based on soil moisture rather than a fixed calendar.'}\n\n• Timing: Water around 6–8 AM and avoid standing water.\n• Rough amount: A 10 mm application is about 40,000 L/acre (around 1,000 L/guntha). This is only a general estimate; crop, soil, and growth stage change the need.\n    • Low-cost tip: Mulch with dry leaves to slow moisture loss.${hasImg ? '\n\nCould you send one clear close-up of the leaf or soil?' : needsDetails ? '\n\nWhich crop are you growing, and how many acres/guntha?' : ''}`;
+  }
+
+  async function sendMessage(options = {}) {
     if (isSending || isPhotoLoading) return;
     const input = $('userInput');
     const text = input.value.trim();
@@ -703,6 +934,10 @@ Rules:
     const imageMime = pendingImageMime;
     const imageData = imageBase64 ? `data:${imageMime};base64,${imageBase64}` : null;
     const requestLang = lang;
+    const history = conversationHistory.slice(-6);
+    const historyUserText = text || (imageBase64 ? 'User sent a farm photo.' : '');
+    conversationHistory.push({ role: 'user', content: `${historyUserText}${imageBase64 ? ' [Farm photo attached]' : ''}` });
+    conversationHistory = conversationHistory.slice(-6);
     addMsg('user', text || '📷 Photo', imageData);
     input.value = '';
     clearPhoto();
@@ -728,7 +963,7 @@ Rules:
     try {
       if (keys.gemini) {
         try {
-          reply = await callGemini(text, imageBase64, imageMime, keys.gemini, requestLang);
+          reply = await callGemini(text, imageBase64, imageMime, keys.gemini, requestLang, history);
           if (reply) engine = 'gemini';
         } catch (error) {
           console.warn('Gemini unavailable; trying Groq fallback:', error);
@@ -736,17 +971,22 @@ Rules:
       }
       if (!reply && keys.groq) {
         try {
-          reply = await callGroq(text, keys.groq, !!imageBase64, requestLang);
+          reply = await callGroq(text, keys.groq, !!imageBase64, requestLang, history);
           if (reply) engine = 'groq';
         } catch (error) {
           console.warn('Groq unavailable; using offline guidance:', error);
         }
       }
       if (!reply) {
-        reply = offlineFallback(text, !!imageBase64, requestLang);
+        reply = offlineFallback(text, !!imageBase64, detectReplyLanguage(text, requestLang));
         if (!keys.gemini && !keys.groq && !storageUnavailable) $('liveStatus').textContent = STATUS_TEXT[lang].offlineKeys;
       }
-      addMsg('ai', reply, null, engine);
+      conversationHistory.push({ role: 'assistant', content: reply });
+      conversationHistory = conversationHistory.slice(-6);
+      const answerMessage = addMsg('ai', reply, null, engine);
+      if (options.fromVoice) {
+        toggleSpeech(reply, answerMessage.querySelector('.speak-btn'), answerMessage.querySelector('.speak-status'));
+      }
     } finally {
       thinking.remove();
       isSending = false;
