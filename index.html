@@ -141,21 +141,11 @@
     button:disabled { opacity: 0.6; cursor: wait; }
     @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.08); } 100% { transform: scale(1); } }
 
-    /* Videos View */
-    #videoView { display: none; flex: 1; overflow-y: auto; padding: 14px; max-width: 820px; width: 100%; margin: 0 auto; }
-    .video-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
-    .v-card {
-      background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 16px;
-      display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
+    .reel-card {
+      display: block; max-width: 100%; min-height: 40px; margin: 4px 0 2px; padding: 8px 10px;
+      border: 1px solid var(--border); border-radius: 10px; background: var(--green-soft); color: var(--green);
+      font-size: 0.82rem; font-weight: 700; text-align: left; overflow-wrap: anywhere; cursor: pointer;
     }
-    .v-tag { font-size: 0.7rem; font-weight: 700; color: var(--orange); letter-spacing: 0.5px; }
-    .v-card h3 { font-size: 0.95rem; color: var(--green); }
-    .v-card p { font-size: 0.83rem; color: var(--muted); }
-    .v-btn {
-      display: inline-block; text-align: center; text-decoration: none; background: var(--orange);
-      min-height: 44px; color: #fff; padding: 10px 14px; border-radius: 8px; font-size: 0.9rem; font-weight: 600;
-    }
-    .v-btn.pending { background: #9AA39A; pointer-events: none; }
 
     /* Modal */
     .modal-bg {
@@ -168,6 +158,16 @@
     .modal input { min-height: 46px; width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; margin-top: 4px; font-size: 1rem; }
     .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
     .m-btn { min-height: 44px; padding: 10px 14px; border-radius: 8px; border: none; font-weight: 600; cursor: pointer; }
+    .video-player-modal {
+      width: min(820px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; padding: 12px;
+      border-radius: 12px; background: #fff; box-shadow: 0 12px 40px rgba(0,0,0,0.2);
+    }
+    .video-modal-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .video-modal-title { min-width: 0; color: var(--green); font-size: 0.95rem; overflow-wrap: anywhere; }
+    .video-modal-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+    .video-modal-link { color: var(--green); font-size: 0.8rem; font-weight: 700; white-space: nowrap; }
+    .video-close { min-height: 44px; padding: 8px 10px; border: 0; border-radius: 8px; background: var(--orange); color: #fff; font-weight: 700; cursor: pointer; }
+    #videoFrame { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 8px; background: #000; }
     @media (max-width: 420px) {
       header { padding: 8px 10px; gap: 4px; }
       .brand h1 { font-size: 1rem; }
@@ -204,7 +204,6 @@
 
 <div class="tabs" role="tablist" aria-label="App views">
   <button class="tab active" id="tabChat" type="button" role="tab" aria-controls="chatView" aria-selected="true">🎙️ AI Assistant</button>
-  <button class="tab" id="tabVid" type="button" role="tab" aria-controls="videoView" aria-selected="false">🎬 Video Guides (5)</button>
 </div>
 
 <!-- CHAT VIEW -->
@@ -239,11 +238,6 @@
   </div>
 </div>
 
-<!-- VIDEOS VIEW -->
-<div id="videoView" role="tabpanel" aria-labelledby="tabVid" tabindex="0">
-  <div class="video-grid" id="videoGrid"></div>
-</div>
-
 <!-- API KEYS MODAL -->
 <div class="modal-bg" id="keyModal">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="keyModalTitle" aria-describedby="keyModalDescription">
@@ -268,6 +262,20 @@
   </div>
 </div>
 
+<!-- Contextual video popup; URLs and iframe source are set only when a reel is opened. -->
+<div class="modal-bg" id="videoModal">
+  <div class="video-player-modal" role="dialog" aria-modal="true" aria-labelledby="videoModalTitle">
+    <div class="video-modal-header">
+      <h3 class="video-modal-title" id="videoModalTitle">Farming video</h3>
+      <div class="video-modal-actions">
+        <a class="video-modal-link" id="videoFallbackLink" target="_blank" rel="noopener noreferrer">YouTube par kholein ↗</a>
+        <button class="video-close" id="closeVideoButton" type="button" aria-label="Close video">✕ Close</button>
+      </div>
+    </div>
+    <iframe id="videoFrame" title="Farming video player" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+  </div>
+</div>
+
 <script>
   let lang = 'en';
   let pendingImageBase64 = null;
@@ -281,49 +289,39 @@
   let todayCurrentTemp = null;
   let weatherState = 'loading';
   let weatherPromise = null;
+  let videoPreviousFocus = null;
   let weatherSummary = 'Live forecast is not yet available; use current field conditions until it loads.';
   const WEATHER_URL = 'https://api.open-meteo.com/v1/forecast?latitude=20.93&longitude=78.99&current=temperature_2m&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max&forecast_days=10&timezone=Asia/Kolkata';
 
-  // --- 5 TAGGED VIDEO SLOTS (GitHub AI can update `url` using these exact TAGs) ---
-  const VIDEOS = [
-    {
-      tag: 'COMPOST',
-      en: { t: 'Biodegradable Waste to Compost', s: 'Turn kitchen & farm waste into rich organic compost.', url: 'https://www.youtube.com/watch?v=epT7xchKG0o' },
-      hi: { t: 'जैविक कचरे से खाद बनाएं', s: 'घर और खेत के कचरे से आसान तरीके से खाद तैयार करें।', url: 'https://www.youtube.com/watch?v=0ksIHaEMAg4' },
-      mr: { t: 'ओल्या कचऱ्यापासून खत', s: 'घरगुती व शेतीतील कचऱ्यापासून सेंद्रिय खत तयार करा.', url: 'https://www.youtube.com/watch?v=0ksIHaEMAg4' }
+  const VIDEO_REELS = {
+    WATER_DRIP: {
+      hi: { id: 'w0G8-JLxuD8', title: 'कम पानी में खेती: मल्चिंग और ड्रिप (1 min)', url: 'https://www.youtube.com/watch?v=w0G8-JLxuD8' },
+      mr: { id: 'PXbjm-gVi_4', title: 'ठिबक सिंचन (Drip) कसे काम करते? (2 min)', url: 'https://youtu.be/PXbjm-gVi_4' }
     },
-    {
-      tag: 'LOW_COST',
-      en: { t: 'Low-Cost Organic Farming', s: 'Use Jeevamrut & compost to cut chemical costs.', url: 'https://www.youtube.com/watch?v=pFblb9oKcwI' },
-      hi: { t: 'सस्ती जैविक खेती', s: 'जीवामृत और देशी खाद से खेती का खर्च कम करें।', url: 'https://www.youtube.com/watch?v=QrzmRiLr_kc' },
-      mr: { t: 'कमी खर्चाची सेंद्रिय शेती', s: 'जीवामृत व सेंद्रिय खताने रासायनिक खर्च कमी करा.', url: 'https://www.youtube.com/watch?v=QrzmRiLr_kc' }
+    MULCHING: {
+      hi: { id: 'w0G8-JLxuD8', title: 'मल्चिंग से नमी बचाएं (1 min)', url: 'https://www.youtube.com/watch?v=w0G8-JLxuD8' },
+      mr: { id: 'Tlu9_aSe9KE', title: 'शेतीसाठी आच्छादन (Mulching) माहिती', url: 'https://youtu.be/Tlu9_aSe9KE' }
     },
-    {
-      tag: 'WATER_SAVE',
-      en: { t: 'Water-Saving Techniques', s: 'Mulching, early-morning watering & moisture lock.', url: 'https://www.youtube.com/watch?v=bjbtM0T78Z0' },
-      hi: { t: 'पानी बचाने के उपाय', s: 'मल्चिंग और सुबह की सिंचाई से मिट्टी की नमी बचाएं।', url: 'https://www.youtube.com/watch?v=bjbtM0T78Z0' },
-      mr: { t: 'पाणी वाचवण्याचे उपाय', s: 'मल्चिंग आणि सकाळच्या सिंचनाने ओलावा टिकवा.', url: 'https://www.youtube.com/watch?v=pTp8aYvovF0' }
+    COMPOST: {
+      hi: { id: 'uZeup3AG-UI', title: 'घर के कचरे से मुफ्त जैविक खाद (51 sec)', url: 'https://youtube.com/shorts/uZeup3AG-UI' },
+      mr: { id: 'OnlvDfMhl84', title: 'गांडूळ खत कसे बनवावे? (58 sec)', url: 'https://www.youtube.com/watch?v=OnlvDfMhl84' }
     },
-    {
-      tag: 'SEEDS',
-      en: { t: 'Healthy Seed Selection', s: 'Simple salt-water test & organic seed treatment.', url: 'https://www.youtube.com/watch?v=_9VUVWl-DMo' },
-      hi: { t: 'स्वस्थ बीज की पहचान', s: 'नमक-पानी जांच और जैविक बीज उपचार सीखें।', url: 'https://www.youtube.com/watch?v=_9VUVWl-DMo' },
-      mr: { t: 'निरोगी बियाणे निवड', s: 'मीठ-पाणी चाचणी व सेंद्रिय बीजप्रक्रिया शिका.', url: 'https://www.youtube.com/watch?v=GAUrtC9he1A' }
+    PEST_NEEM: {
+      hi: { id: 'OtdNUHcAtNE', title: 'नीम से देसी कीटनाशक स्प्रे (51 sec)', url: 'https://www.youtube.com/watch?v=OtdNUHcAtNE' },
+      mr: { id: '2955NBTHhiM', title: 'दशपर्णी अर्क देसी कीटकनाशक (56 sec)', url: 'https://www.youtube.com/watch?v=2955NBTHhiM' }
     },
-    {
-      tag: 'LESS_WATER',
-      en: { t: 'Less-Water Modern Farming', s: 'Drip & alternate furrow irrigation for dry weather.', url: 'https://www.youtube.com/watch?v=MmhiOWGfo9k' },
-      hi: { t: 'कम पानी में आधुनिक खेती', s: 'ड्रिप और वैकल्पिक नाली सिंचाई से फसल बचाएं।', url: 'https://www.youtube.com/watch?v=MmhiOWGfo9k' },
-      mr: { t: 'कमी पाण्यातील आधुनिक शेती', s: 'ठिबक आणि सरी सिंचनाने पीक सुरक्षित ठेवा.', url: 'https://www.youtube.com/watch?v=hp4SOZvCU0s' }
+    SEEDS: {
+      hi: { id: 'hhIEy8X-FCg', title: 'बीज अंकुरण जांच (Seed Test)', url: 'https://youtu.be/hhIEy8X-FCg' },
+      mr: { id: 'X8EOYrneW74', title: 'बियाण्यांची उगवण क्षमता चाचणी (27 sec)', url: 'https://www.youtube.com/watch?v=X8EOYrneW74' }
     }
-  ];
+  };
 
   const UI = {
     en: {
       welcome: 'Namaste! I am KrishiJal AI (Team Dev).\n\n🎤 Tap Mic and speak naturally in English, Hindi, Marathi, or Hinglish.\n📷 Tap Camera to click a soil or leaf photo (keep it close and well-lit).\n\nTell me your crop & plot size (acre/guntha), or send a photo!',
       ph: 'Speak or type here...',
       chips: ['2 acre soybean, dry soil', 'How to save water in heatwave?', 'Make cheap compost at home'],
-      watch: '▶ Watch Video', pending: 'Link Coming Soon', listen: '🔊 Listen', stop: '⏹️ Stop',
+      listen: '🔊 Listen', stop: '⏹️ Stop',
       speaking: 'Speaking...', listening: 'Listening...',
       status: { GREEN: '🟢 All Good', YELLOW: '🟡 Light Watering', RED: '🔴 Act Now' },
       weatherTitle: '🌦️ 10-Day Forecast (Nagpur/Butibori)', weatherLoading: 'Loading local forecast...',
@@ -336,7 +334,7 @@
       welcome: 'नमस्ते! मैं कृषिजल AI (Team Dev) हूँ।\n\n🎤 माइक दबाकर अपनी भाषा (हिंदी/मराठी/गवाठी) में बोलें।\n📷 कैमरा दबाकर मिट्टी या पत्ती की साफ, पास से फोटो खींचें।\n\nअपनी फसल और खेत (एकड़/गुंठा) बताएं या फोटो भेजें!',
       ph: 'बोलकर या लिखकर पूछें...',
       chips: ['2 एकड़ सोयाबीन, मिट्टी सूखी है', 'गर्मी में पानी कैसे बचाएं?', 'कचरे से सस्ती खाद कैसे बनाएं?'],
-      watch: '▶ वीडियो देखें', pending: 'लिंक जल्द जुड़ेगा', listen: '🔊 सुनें', stop: '⏹️ रोकें',
+      listen: '🔊 सुनें', stop: '⏹️ रोकें',
       speaking: 'जवाब बोल रहा है...', listening: 'सुन रहा है...',
       status: { GREEN: '🟢 सब ठीक', YELLOW: '🟡 हल्का पानी', RED: '🔴 तुरंत ध्यान दें' },
       weatherTitle: '🌦️ नागपुर/बुटीबोरी का 10-दिन का मौसम',
@@ -350,7 +348,7 @@
       welcome: 'नमस्कार! मी कृषिजल AI (Team Dev) आहे.\n\n🎤 माइक दाबून मराठी, हिंदी किंवा गावठी भाषेत बोला.\n📷 कॅमेरा दाबून माती किंवा पानाचा जवळून व उजेडात फोटो काढा.\n\nतुमचे पीक आणि क्षेत्र (एकर/गुंठा) सांगा किंवा फोटो पाठवा!',
       ph: 'बोलून किंवा लिहून विचारा...',
       chips: ['२ एकर सोयाबीन, माती कोरडी आहे', 'उन्हाळ्यात पाणी कसे वाचवावे?', 'कचऱ्यापासून स्वस्त खत कसे बनवावे?'],
-      watch: '▶ व्हिडिओ पहा', pending: 'लिंक लवकरच येईल', listen: '🔊 ऐका', stop: '⏹️ थांबवा',
+      listen: '🔊 ऐका', stop: '⏹️ थांबवा',
       speaking: 'उत्तर बोलत आहे...', listening: 'ऐकत आहे...',
       status: { GREEN: '🟢 सगळं ठीक', YELLOW: '🟡 थोडं पाणी', RED: '🔴 तातडीने लक्ष द्या' },
       weatherTitle: '🌦️ नागपूर/बुटीबोरीचा १० दिवसांचा अंदाज',
@@ -384,7 +382,10 @@ Required response format (every reply, including photo replies):
   - A tree or plant shedding leaves or showing dry branches: identify likely heat and moisture stress; use [STATUS:YELLOW] or [STATUS:RED] according to severity. Recommend forming a soil ring (thala) around the base for slow, deep morning/evening watering, light pruning of dead twigs, and mulch plus Jeevamrut/compost near the roots.
   - Leaves with chewed holes or torn edges: identify likely chewing-pest/caterpillar (illi) damage; use [STATUS:RED]. Recommend removing heavily damaged leaves and spraying organic Neem Oil (5 ml per litre of water) or Dashparni Ark in the evening.
   - Leaves with brown scraped/skeletonized patches or netted spots: identify likely leaf-skeletonizer or surface-feeding pest damage; use [STATUS:RED] or [STATUS:YELLOW] according to severity. Recommend an evening organic Neem Oil spray, light watering at the base, and organic compost/Jeevamrut to support healthy new leaves.
-  - Distinguish visible symptoms from confirmed causes; if the photo is unclear, say what is uncertain, use [STATUS:YELLOW], and ask for one clearer close-up or the most useful missing detail.`;
+  - Distinguish visible symptoms from confirmed causes; if the photo is unclear, say what is uncertain, use [STATUS:YELLOW], and ask for one clearer close-up or the most useful missing detail.
+Contextual video reels:
+- Only when the user's question or photo directly relates to one of these topics, append exactly one matching tag as the final non-spoken content, after the follow-up question: [VIDEO:WATER_DRIP], [VIDEO:MULCHING], [VIDEO:COMPOST], [VIDEO:PEST_NEEM], or [VIDEO:SEEDS].
+- Never append more than one [VIDEO:...] tag. Output no video tag when none of these topics directly matches, and never include a YouTube URL or link in the reply.`;
 
   const ENGINE_LABELS = { gemini: 'Gemini', groq: 'Groq', offline: 'Offline' };
   const STATUS_TEXT = {
@@ -465,18 +466,7 @@ Required response format (every reply, including photo replies):
     $('liveStatus').textContent = isPhotoLoading ? STATUS_TEXT[lang].photoPreparing : '';
     stopSpeaking();
     renderChips();
-    renderVideos();
     renderWeatherForecast();
-  }
-
-  function switchTab(tab) {
-    const showChat = tab === 'chat';
-    $('chatView').style.display = showChat ? 'flex' : 'none';
-    $('videoView').style.display = showChat ? 'none' : 'block';
-    $('tabChat').classList.toggle('active', showChat);
-    $('tabVid').classList.toggle('active', !showChat);
-    $('tabChat').setAttribute('aria-selected', String(showChat));
-    $('tabVid').setAttribute('aria-selected', String(!showChat));
   }
 
   function renderChips() {
@@ -497,39 +487,47 @@ Required response format (every reply, including photo replies):
     sendMessage();
   }
 
-  function renderVideos() {
-    const grid = $('videoGrid');
-    grid.replaceChildren();
-    VIDEOS.forEach((video) => {
-      const info = video[lang];
-      const card = document.createElement('article');
-      card.className = 'v-card';
-      const description = document.createElement('div');
-      const tag = document.createElement('div');
-      tag.className = 'v-tag';
-      tag.textContent = `TAG: ${video.tag}`;
-      const title = document.createElement('h3');
-      title.textContent = info.t;
-      const summary = document.createElement('p');
-      summary.textContent = info.s;
-      description.append(tag, title, summary);
-      card.appendChild(description);
-      if (/^https?:\/\//i.test(info.url)) {
-        const link = document.createElement('a');
-        link.className = 'v-btn';
-        link.href = info.url;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        link.textContent = UI[lang].watch;
-        card.appendChild(link);
-      } else {
-        const pending = document.createElement('span');
-        pending.className = 'v-btn pending';
-        pending.textContent = UI[lang].pending;
-        card.appendChild(pending);
-      }
-      grid.appendChild(card);
-    });
+  function parseVideoTag(text) {
+    const matches = [...String(text).matchAll(/\[VIDEO:([A-Z_]+)\]/gi)];
+    const tag = matches.map((match) => match[1].toUpperCase()).find((key) => VIDEO_REELS[key]) || null;
+    const cleanText = String(text)
+      .replace(/\s*\[VIDEO:[A-Z_]+\]\s*/gi, '\n')
+      .replace(/https?:\/\/(?:[a-z0-9-]+\.)*youtube(?:-nocookie)?\.com\/[^\s)]+|https?:\/\/(?:www\.)?youtu\.be\/[^\s)]+/gi, '')
+      .trim();
+    return { text: cleanText, tag };
+  }
+
+  function detectVideoTopic(text) {
+    const topicRules = [
+      ['WATER_DRIP', /\b(?:drip|thibak)\b|ठिबक|ड्रिप/i],
+      ['MULCHING', /\bmulch(?:ing)?\b|मल्च|आच्छादन|आच्छाद/i],
+      ['COMPOST', /\b(?:compost|khad|gandul|vermicompost)\b|खाद|खत|गांडूळ|गांडुल/i],
+      ['PEST_NEEM', /\b(?:keede?|keeda|ali|neem|dashparni)\b|कीड़े|कीट|इल्ली|अळी|नीम|दशपर्णी/i],
+      ['SEEDS', /\b(?:beej|biyana|bija|seeds?)\b|बीज|बियाणे|बियाण्य/i]
+    ];
+    return topicRules.find(([, pattern]) => pattern.test(text))?.[0] || null;
+  }
+
+  function reelLanguageFor(text) {
+    return /(?:आहे|आणि|नाही|करा|पाणी|शेती|पिक|तुम्ही|मला|खूप|आहेत)/.test(text) ? 'mr' : 'hi';
+  }
+
+  function openVideoModal(reel, trigger) {
+    if (!reel || !/^[A-Za-z0-9_-]+$/.test(reel.id)) return;
+    videoPreviousFocus = trigger || document.activeElement;
+    $('videoModalTitle').textContent = reel.title;
+    $('videoFallbackLink').href = reel.url;
+    $('videoFrame').src = `https://www.youtube.com/embed/${encodeURIComponent(reel.id)}?autoplay=1&rel=0`;
+    $('videoModal').style.display = 'flex';
+    $('closeVideoButton').focus();
+  }
+
+  function closeVideoModal() {
+    $('videoFrame').removeAttribute('src');
+    $('videoFallbackLink').removeAttribute('href');
+    $('videoModal').style.display = 'none';
+    videoPreviousFocus?.focus();
+    videoPreviousFocus = null;
   }
 
   function getForecastAlert(maxTemp, precipitation, rainChance) {
@@ -680,7 +678,7 @@ Required response format (every reply, including photo replies):
     };
   }
 
-  function addMsg(role, text, imageData = null, engine = null, statusCode = null) {
+  function addMsg(role, text, imageData = null, engine = null, statusCode = null, videoTag = null) {
     const box = $('messages');
     const message = document.createElement('div');
     message.className = `msg ${role}`;
@@ -713,6 +711,16 @@ Required response format (every reply, including photo replies):
     else body.textContent = text;
     message.appendChild(body);
     if (role === 'ai') {
+      const reel = videoTag ? VIDEO_REELS[videoTag]?.[reelLanguageFor(text)] : null;
+      if (reel) {
+        const reelButton = document.createElement('button');
+        reelButton.className = 'reel-card';
+        reelButton.type = 'button';
+        reelButton.textContent = `🎬 ▶ ${reel.title}`;
+        reelButton.setAttribute('aria-label', `Play video: ${reel.title}`);
+        reelButton.addEventListener('click', () => openVideoModal(reel, reelButton));
+        message.appendChild(reelButton);
+      }
       const speak = document.createElement('button');
       speak.className = 'speak-btn';
       speak.type = 'button';
@@ -902,6 +910,7 @@ Required response format (every reply, including photo replies):
   function stripMarkdown(text) {
     return String(text)
       .replace(/\[STATUS:(?:GREEN|YELLOW|RED)\]/gi, ' ')
+      .replace(/\[VIDEO:[A-Z_]+\]/gi, ' ')
       .replace(/https?:\/\/\S+|www\.\S+/gi, ' ')
       .replace(/```[\s\S]*?```/g, (block) => block.replace(/```[^\n]*\n?|```/g, ''))
       .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1')
@@ -1456,10 +1465,12 @@ Required response format (every reply, including photo replies):
         reply = offlineFallback(text, !!imageBase64, responseLang, getWeatherPreparation(responseLang));
         if (!keys.gemini && !keys.groq && !storageUnavailable) $('liveStatus').textContent = STATUS_TEXT[lang].offlineKeys;
       }
-      conversationHistory.push({ role: 'assistant', content: reply });
+      const parsedVideo = parseVideoTag(reply);
+      const parsedReply = parseStatusTag(parsedVideo.text);
+      const videoTag = parsedVideo.tag || detectVideoTopic(text);
+      conversationHistory.push({ role: 'assistant', content: parsedVideo.text });
       conversationHistory = conversationHistory.slice(-6);
-      const parsedReply = parseStatusTag(reply);
-      const answerMessage = addMsg('ai', parsedReply.text, null, engine, parsedReply.status);
+      const answerMessage = addMsg('ai', parsedReply.text, null, engine, parsedReply.status, videoTag);
       if (options.fromVoice) {
         toggleSpeech(parsedReply.text, answerMessage.querySelector('.speak-btn'), answerMessage.querySelector('.speak-status'));
       }
@@ -1508,8 +1519,6 @@ Required response format (every reply, including photo replies):
   document.querySelectorAll('.lang-btn').forEach((button) => {
     button.addEventListener('click', () => setLang(button.dataset.lang));
   });
-  $('tabChat').addEventListener('click', () => switchTab('chat'));
-  $('tabVid').addEventListener('click', () => switchTab('vid'));
   $('weatherToggle').addEventListener('click', toggleWeatherPanel);
   $('keyButton').addEventListener('click', openKeys);
   $('cameraButton').addEventListener('click', () => $('camInput').click());
@@ -1545,11 +1554,29 @@ Required response format (every reply, including photo replies):
       first.focus();
     }
   });
+  $('closeVideoButton').addEventListener('click', closeVideoModal);
+  $('videoModal').addEventListener('click', (event) => {
+    if (event.target === $('videoModal')) closeVideoModal();
+  });
+  $('videoModal').addEventListener('keydown', (event) => {
+    if (event.key !== 'Tab') return;
+    const focusable = [...$('videoModal').querySelectorAll('a[href], button, iframe')];
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  });
   document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && $('keyModal').style.display === 'flex') closeKeys();
+    if (event.key !== 'Escape') return;
+    if ($('videoModal').style.display === 'flex') closeVideoModal();
+    else if ($('keyModal').style.display === 'flex') closeKeys();
   });
   renderChips();
-  renderVideos();
   addMsg('ai', UI[lang].welcome, null, 'offline');
   weatherPromise = loadWeatherForecast();
 </script>
